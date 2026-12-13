@@ -114,6 +114,7 @@ def activate_subscription():
     return jsonify({
         "success": True,
         "message": f"{plan_name} plan activated successfully.",
+        "renewed": True,
         "subscription": {
             "plan_name": plan_name,
             "started_at": start.isoformat(),

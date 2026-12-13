@@ -12,6 +12,7 @@ let editingListingId = null;
 let categoryDefinitions = [];
 let selectedSubscriptionPlan = null;
 let subscriptionData = null;
+let subscriptionRenewing = false;
 
 let listingsData = [];
 let stationsData = [];
@@ -709,6 +710,8 @@ async function paySubscription() {
 }
 
 async function activateSubscription(planName, paymentMethod) {
+    if (subscriptionRenewing) return;
+    subscriptionRenewing = true;
     try {
         const response = await fetch(`${API_BASE_URL}/subscription/activate`, {
             method: 'POST',
@@ -717,11 +720,17 @@ async function activateSubscription(planName, paymentMethod) {
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.message || 'Could not activate subscription');
+        if (data.subscription) subscriptionData = data.subscription;
         closeSubscriptionCheckout();
         await loadSubscriptions();
-        showToast(data.message || 'Subscription activated successfully.', 'success');
+        showToast(
+            data.renewed ? `${planName} plan renewed successfully.` : (data.message || 'Subscription activated successfully.'),
+            'success'
+        );
     } catch (err) {
         showToast(err.message || 'Could not activate subscription.', 'error');
+    } finally {
+        subscriptionRenewing = false;
     }
 }
 
