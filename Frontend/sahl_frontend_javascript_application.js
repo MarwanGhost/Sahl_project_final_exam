@@ -8,13 +8,17 @@ let listingReturnView = 'browse';
 let currentSelectedListingForBuy = null;
 let currentUser = null;
 let pendingPostAdIntent = false;
+let editingListingId = null;
+let categoryDefinitions = [];
+let selectedSubscriptionPlan = null;
+let subscriptionData = null;
 
 let listingsData = [];
 let stationsData = [];
 let favoriteIds = new Set();
 
-// API ENDPOINT CONSTANT (Flask Backend)
-const API_BASE_URL = 'http://127.0.0.1:5000/api';
+// API ENDPOINT CONSTANT (same-origin when frontend is served by Flask)
+const API_BASE_URL = '/api';
 
 const SESSION_KEY = 'sahl_session';
 let authToken = null;
@@ -73,13 +77,32 @@ function restoreSession() {
 function updateUserUI() {
     const label = document.getElementById('user-btn-label');
     if (label) label.innerText = currentUser ? currentUser.name.split(' ')[0] : 'Sign In';
+
+    const signedIn = Boolean(currentUser && authToken);
+    const logoutButton = document.getElementById('logout-button');
+    if (logoutButton) logoutButton.classList.toggle('hidden', !signedIn);
+    const mobileLogoutButton = document.getElementById('mobile-logout-button');
+    if (mobileLogoutButton) mobileLogoutButton.classList.toggle('hidden', !signedIn);
+    const ids = ['nav-home', 'nav-favorites', 'nav-my-products', 'nav-subscriptions', 'nav-post-ad'];
+    ids.forEach(id => {
+        const element = document.getElementById(id);
+        if (!element) return;
+        element.classList.toggle('hidden', !signedIn);
+    });
+
+    ['mobile-nav-home', 'mobile-nav-favorites', 'mobile-nav-my-products', 'mobile-nav-subscriptions', 'mobile-nav-post-ad'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.classList.toggle('hidden', !signedIn);
+    });
+    ['mobile-nav-signin', 'mobile-nav-signup'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.classList.toggle('hidden', signedIn);
+    });
 }
 
 function handleUserButton() {
     if (!currentUser) {
         navigateTo('auth');
-    } else if (confirm(`Sign out ${currentUser.name}?`)) {
-        signOut();
     }
 }
 
@@ -113,6 +136,7 @@ window.addEventListener('DOMContentLoaded', () => {
     restoreSession();
     updateThemeIcon();
     initSearchPanel();
+    fetchCategories();
     renderRecommended(); // starts straight away, in parallel with the listings request
     fetchListings();
     fetchStations();
@@ -182,6 +206,8 @@ function navigateTo(viewId) {
     }
 
     if (viewId === 'favorites') renderFavoritesPage();
+    if (viewId === 'my-products') loadMyProducts();
+    if (viewId === 'subscriptions') loadSubscriptions();
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -214,7 +240,7 @@ function switchStationTab(tab) {
 }
 
 // AUTH GUARD & POST AD MODAL
-function openPostAdModal() {
+async function openPostAdModal() {
     if (!currentUser) {
         pendingPostAdIntent = true;
         showAuthNotice("Please sign in or create an account to post a classified ad on Sahl.");
@@ -222,10 +248,34 @@ function openPostAdModal() {
         navigateTo('auth');
         return;
     }
+    try {
+        const response = await fetch(`${API_BASE_URL}/subscription`, { headers: authHeaders() });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.message || 'Subscription is required');
+        const subscription = data.subscription;
+        if (!subscription || Number(subscription.remaining_days) <= 0) {
+            showToast('Choose or renew a subscription plan before publishing.', 'error');
+            navigateTo('subscriptions');
+            return;
+        }
+    } catch (err) {
+        showToast(err.message || 'Choose a subscription plan before publishing.', 'error');
+        navigateTo('subscriptions');
+        return;
+    }
+    editingListingId = null;
+    document.getElementById('post-modal-title').innerText = 'Add a Product';
+    document.querySelector('#post-ad-modal button[type="submit"]').innerText = 'Publish Product & Get Station Barcode';
+    const form = document.querySelector('#post-ad-modal form');
+    form?.reset();
+    setKeywordSelection('');
+    document.getElementById('keyword-menu')?.classList.add('hidden');
+    document.getElementById('post-image-preview')?.classList.add('hidden');
     document.getElementById('post-ad-modal').classList.remove('hidden');
 }
 
 function closePostAdModal() {
+    editingListingId = null;
     document.getElementById('post-ad-modal').classList.add('hidden');
 }
 
@@ -245,6 +295,168 @@ function hideAuthNotice() {
     }
 }
 
+function previewPostImage(event) {
+    const file = event.target.files?.[0];
+    const preview = document.getElementById('post-image-preview');
+    if (!file || !preview) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        event.target.value = '';
+        preview.classList.add('hidden');
+        showToast('Please choose a JPEG, PNG, or WebP image.', 'error');
+        return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        event.target.value = '';
+        preview.classList.add('hidden');
+        showToast('The image must be 5 MB or smaller.', 'error');
+        return;
+    }
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove('hidden');
+}
+
+function readImageAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function fetchCategories() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/categories`);
+        const data = await response.json();
+        if (!response.ok) return;
+        categoryDefinitions = data.categories || [];
+        const postCategory = document.getElementById('post-category');
+        const browseCategory = document.getElementById('browse-category-filter');
+        if (postCategory) {
+            postCategory.innerHTML = '<option value="">Select category</option>' +
+                categoryDefinitions.map(category => `<option value="${esc(category.name)}">${esc(category.name)}</option>`).join('');
+        }
+        if (browseCategory) {
+            browseCategory.innerHTML = '<option value="All">All Categories</option>' +
+                categoryDefinitions.map(category => `<option value="${esc(category.name)}">${esc(category.name)}</option>`).join('');
+        }
+    } catch (err) {
+        console.warn('Could not load category definitions', err);
+    }
+}
+
+function selectedCategory() {
+    const name = document.getElementById('post-category')?.value || '';
+    return categoryDefinitions.find(category => category.name === name);
+}
+
+function onPostCategoryChanged(savedSubcategory = '') {
+    const category = selectedCategory();
+    const subcategory = document.getElementById('post-subcategory');
+    if (!subcategory) return;
+    subcategory.innerHTML = '<option value="">Select subcategory</option>' +
+        (category?.subcategories || []).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+    subcategory.value = savedSubcategory;
+    document.getElementById('post-category-attributes').classList.add('hidden');
+    onPostSubcategoryChanged();
+}
+
+function onPostSubcategoryChanged() {
+    const category = selectedCategory();
+    const subcategoryName = document.getElementById('post-subcategory')?.value || '';
+    const attributesContainer = document.getElementById('post-category-attributes');
+    if (!category || !subcategoryName) {
+        attributesContainer?.classList.add('hidden');
+        buildKeywordMenu(category?.keywords || [], []);
+        return;
+    }
+    const attributes = [...new Set([...COMMON_CATEGORY_ATTRIBUTES, ...(category.attributes || [])])]
+        .filter(name => name !== 'Condition');
+    if (attributesContainer) {
+        attributesContainer.innerHTML = attributes.map(name => `
+            <div>
+                <label class="block font-bold text-slate-700 mb-1">${esc(name)}</label>
+                <input type="text" data-product-attribute="${esc(name)}" class="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sahl-600">
+            </div>
+        `).join('');
+        attributesContainer.classList.remove('hidden');
+    }
+    fetch(`${API_BASE_URL}/categories/${encodeURIComponent(category.name)}`)
+        .then(response => response.json())
+        .then(data => {
+            const subcategory = data.subcategories?.[subcategoryName];
+            buildKeywordMenu([...(subcategory?.suggested_keywords || []), ...(category.keywords || [])], []);
+        })
+        .catch(() => buildKeywordMenu(category.keywords || [], []));
+}
+
+const COMMON_CATEGORY_ATTRIBUTES = ['Brand', 'Model', 'Price', 'Color', 'Location', 'Description'];
+
+function buildKeywordMenu(keywords, selected = []) {
+    const menu = document.getElementById('keyword-menu');
+    if (!menu) return;
+    const unique = [...new Set([...keywords, ...selected].map(value => String(value).trim()).filter(Boolean))];
+    menu.innerHTML = unique.map(value => `
+        <label class="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+            <input type="checkbox" value="${esc(value)}" onchange="syncKeywordSelection()"> ${esc(value)}
+        </label>
+    `).join('') + `
+        <div class="flex gap-2 p-2 border-t border-slate-100 mt-1">
+            <input type="text" id="custom-keyword" maxlength="50" placeholder="Custom keyword"
+                class="flex-1 text-xs px-2 py-2 border border-slate-200 rounded-lg">
+            <button type="button" onclick="addCustomKeyword()" class="text-xs font-bold text-sahl-700 px-2">Add</button>
+        </div>
+    `;
+    setKeywordSelection(selected);
+}
+
+function addCustomKeyword() {
+    const input = document.getElementById('custom-keyword');
+    const value = input?.value.trim();
+    if (!value) return;
+    const normalized = value.toLowerCase();
+    const existing = [...document.querySelectorAll('#keyword-menu input[type="checkbox"]')].find(
+        checkbox => checkbox.value.toLowerCase() === normalized
+    );
+    if (existing) existing.checked = true;
+    else {
+        const menu = document.getElementById('keyword-menu');
+        const customRow = input.closest('div');
+        const label = document.createElement('label');
+        label.className = 'flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-slate-50 cursor-pointer';
+        label.innerHTML = `<input type="checkbox" value="${esc(value)}" checked onchange="syncKeywordSelection()"> ${esc(value)}`;
+        menu.insertBefore(label, customRow);
+    }
+    input.value = '';
+    syncKeywordSelection();
+}
+
+function toggleKeywordMenu() {
+    document.getElementById('keyword-menu')?.classList.toggle('hidden');
+}
+
+function syncKeywordSelection() {
+    const selected = [...document.querySelectorAll('#keyword-menu input[type="checkbox"]:checked')].map(input => input.value);
+    document.getElementById('post-keywords').value = selected.join(', ');
+    document.getElementById('keyword-menu-label').textContent = selected.length ? selected.join(', ') : 'Select keywords';
+}
+
+function setKeywordSelection(keywords) {
+    const values = new Set(String(keywords || '').split(',').map(value => value.trim()).filter(Boolean));
+    document.querySelectorAll('#keyword-menu input[type="checkbox"]').forEach(input => {
+        input.checked = [...values].some(value => value.toLowerCase() === input.value.toLowerCase());
+    });
+    syncKeywordSelection();
+}
+
+document.addEventListener('click', event => {
+    const menu = document.getElementById('keyword-menu');
+    const button = document.getElementById('keyword-menu-button');
+    if (menu && button && !menu.classList.contains('hidden') && !menu.contains(event.target) && !button.contains(event.target)) {
+        menu.classList.add('hidden');
+    }
+});
+
 async function handlePostAdSubmit(e) {
     e.preventDefault();
     if (!currentUser || !authToken) {
@@ -258,13 +470,41 @@ async function handlePostAdSubmit(e) {
         title: document.getElementById('post-title').value.trim(),
         price: parseFloat(document.getElementById('post-price').value),
         category: document.getElementById('post-category').value,
+        subcategory: document.getElementById('post-subcategory').value,
         condition: document.getElementById('post-condition').value,
-        governorate: document.getElementById('post-gov').value
+        governorate: document.getElementById('post-gov').value,
+        keywords: document.getElementById('post-keywords').value.trim(),
+        attributes: Object.fromEntries(
+            [...document.querySelectorAll('[data-product-attribute]')]
+                .map(input => [input.dataset.productAttribute, input.value.trim()])
+                .filter(([, value]) => value)
+        )
     };
 
+    if (!payload.keywords) {
+        showToast('Select at least one recommendation keyword.', 'error');
+        toggleKeywordMenu();
+        return;
+    }
+    if (!payload.category || !payload.subcategory) {
+        showToast('Select a category and subcategory.', 'error');
+        return;
+    }
+
+    const imageFile = document.getElementById('post-image')?.files?.[0];
+    if (imageFile) {
+        try {
+            payload.image = await readImageAsDataUrl(imageFile);
+        } catch (err) {
+            showToast('Could not read the selected image.', 'error');
+            return;
+        }
+    }
+
+    const editing = editingListingId !== null;
     try {
-        const response = await fetch(`${API_BASE_URL}/listings`, {
-            method: 'POST',
+        const response = await fetch(editing ? `${API_BASE_URL}/listings/${editingListingId}` : `${API_BASE_URL}/listings`, {
+            method: editing ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
             body: JSON.stringify(payload)
         });
@@ -280,7 +520,12 @@ async function handlePostAdSubmit(e) {
             showToast(data.message || "Could not publish your ad.", "error");
             return;
         }
-        listingsData.unshift(normalizeListing(data.listing));
+        const updated = normalizeListing(data.listing);
+        if (editingListingId !== null) {
+            listingsData = listingsData.map(item => Number(item.id) === Number(updated.id) ? updated : item);
+        } else {
+            listingsData.unshift(updated);
+        }
     } catch (err) {
         showToast("Can't reach the server. Your ad was not published.", "error");
         return;
@@ -289,7 +534,195 @@ async function handlePostAdSubmit(e) {
     renderBrowsePage();
     closePostAdModal();
     e.target.reset();
-    showToast("Ad published successfully! Take item to Sahl Station for barcode label.", "success");
+    setKeywordSelection('');
+    const preview = document.getElementById('post-image-preview');
+    if (preview) {
+        preview.removeAttribute('src');
+        preview.classList.add('hidden');
+    }
+    showToast(editing ? "Product updated successfully!" : "Product published successfully!", "success");
+}
+
+async function loadMyProducts() {
+    const grid = document.getElementById('my-products-grid');
+    if (!grid) return;
+    if (!authToken) {
+        grid.innerHTML = '<p class="col-span-full text-center text-slate-500 py-12">Sign in to manage your products.</p>';
+        return;
+    }
+    try {
+        const response = await fetch(`${API_BASE_URL}/listings/mine`, {
+            headers: authHeaders()
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.message || 'Could not load products');
+        const items = (data.listings || []).map(normalizeListing);
+        grid.innerHTML = items.length ? items.map(item => `
+            <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                <img src="${esc(item.image)}" alt="${esc(item.title)}" class="w-full h-44 object-cover" onerror="this.src='https://placehold.co/400x300/f1f5f9/0f172a?text=Product'">
+                <div class="p-4">
+                    <h3 class="font-bold text-slate-900 truncate">${esc(item.title)}</h3>
+                    <p class="text-sahl-700 font-extrabold mt-1">${Number(item.price).toLocaleString()} EGP</p>
+                    <p class="text-xs text-slate-500 mt-1">${esc(item.category)} • ${esc(item.condition)}</p>
+                    <div class="grid grid-cols-2 gap-2 mt-4">
+                        <button onclick="openEditProduct(${Number(item.id)})" class="py-2 rounded-lg border border-sahl-600 text-sahl-700 text-xs font-bold hover:bg-sahl-50">Edit</button>
+                        <button onclick="deleteMyProduct(${Number(item.id)})" class="py-2 rounded-lg border border-rose-200 text-rose-600 text-xs font-bold hover:bg-rose-50">Delete</button>
+                    </div>
+                </div>
+            </article>
+        `).join('') : `
+            <p class="col-span-full text-center text-slate-500 py-12">You have not published any products yet.</p>
+        `;
+    } catch (err) {
+        grid.innerHTML = '<p class="col-span-full text-center text-rose-600 py-12">Could not load your products.</p>';
+    }
+}
+
+function openEditProduct(id) {
+    const item = listingsData.find(value => Number(value.id) === Number(id));
+    if (!item) return;
+    editingListingId = Number(id);
+    document.getElementById('post-modal-title').innerText = 'Edit Product';
+    document.querySelector('#post-ad-modal button[type="submit"]').innerText = 'Save Product Changes';
+    document.getElementById('post-title').value = item.title || '';
+    document.getElementById('post-price').value = item.price || '';
+    const legacyCategoryMap = {
+        'Electronics': 'Electronics & Computers',
+        'Mobile Phones': 'Phones & Tablets',
+        'Fashion': 'Fashion & Accessories',
+        'Home & Furniture': 'Home & Furniture',
+        'Baby Items': 'Baby & Kids',
+    };
+    document.getElementById('post-category').value = legacyCategoryMap[item.category] || item.category || '';
+    onPostCategoryChanged(item.subcategory || '');
+    setTimeout(() => {
+        Object.entries(item.attributes || {}).forEach(([name, value]) => {
+            const input = document.querySelector(`[data-product-attribute="${CSS.escape(name)}"]`);
+            if (input) input.value = value;
+        });
+    }, 0);
+    document.getElementById('post-condition').value = item.condition || 'Like New';
+    document.getElementById('post-gov').value = item.gov || 'Cairo';
+    setKeywordSelection(item.keywords || '');
+    document.getElementById('post-image').value = '';
+    const preview = document.getElementById('post-image-preview');
+    if (preview) {
+        preview.src = item.image || '';
+        preview.classList.toggle('hidden', !item.image);
+    }
+    document.getElementById('post-ad-modal').classList.remove('hidden');
+}
+
+async function deleteMyProduct(id) {
+    if (!confirm('Delete this product permanently?')) return;
+    try {
+        const response = await fetch(`${API_BASE_URL}/listings/${id}`, {
+            method: 'DELETE',
+            headers: authHeaders()
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.message || 'Could not delete product');
+        listingsData = listingsData.filter(item => Number(item.id) !== Number(id));
+        await loadMyProducts();
+        renderBrowsePage();
+        showToast('Product deleted', 'success');
+    } catch (err) {
+        showToast(err.message || 'Could not delete product', 'error');
+    }
+}
+
+async function loadSubscriptions() {
+    const status = document.getElementById('subscription-status');
+    const grid = document.getElementById('subscription-plans');
+    if (!status || !grid) return;
+    if (!authToken) {
+        status.innerHTML = '<p class="text-sm text-slate-500">Sign in to manage your subscription.</p>';
+        grid.innerHTML = '';
+        return;
+    }
+    try {
+        const response = await fetch(`${API_BASE_URL}/subscription`, { headers: authHeaders() });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            signOut(true);
+            status.innerHTML = '<p class="text-sm text-slate-500">Your session expired. Sign in again to manage your subscription.</p>';
+            grid.innerHTML = '';
+            return;
+        }
+        if (!response.ok) throw new Error(data.message || 'Could not load subscription');
+        subscriptionData = data.subscription;
+        const current = subscriptionData.plan_name;
+        status.innerHTML = `
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                <div>
+                    <p class="text-xs font-bold text-sahl-600 uppercase">Current Plan</p>
+                    <h2 class="text-xl font-extrabold text-slate-900">${esc(current)} Plan</h2>
+                    <p class="text-xs text-slate-500 mt-1">Expires ${esc(subscriptionData.expires_at)} • ${Number(subscriptionData.remaining_days)} days remaining</p>
+                </div>
+                <button type="button" onclick="selectSubscription('${esc(current)}')" class="border border-sahl-600 text-sahl-700 font-bold text-xs px-4 py-2.5 rounded-lg hover:bg-sahl-50">
+                    Renew ${esc(current)}
+                </button>
+            </div>
+        `;
+        grid.innerHTML = Object.entries(data.plans).map(([name, plan]) => {
+            const isCurrent = name === current;
+            return `
+                <article class="bg-white border ${isCurrent ? 'border-sahl-600 ring-2 ring-sahl-100' : 'border-slate-200'} rounded-2xl p-5 shadow-sm">
+                    ${isCurrent ? '<span class="inline-block mb-3 text-[10px] font-extrabold uppercase text-sahl-700 bg-sahl-50 px-2 py-1 rounded-full">Current Plan</span>' : ''}
+                    <h3 class="text-lg font-extrabold text-slate-900">${esc(name)}</h3>
+                    <p class="text-2xl font-black text-sahl-700 mt-3">${Number(plan.price).toLocaleString()} <span class="text-sm font-bold">EGP</span></p>
+                    <p class="text-xs text-slate-500 mt-1">${Number(plan.duration)} days</p>
+                    <button type="button" onclick="selectSubscription('${esc(name)}')"
+                        class="w-full mt-5 ${isCurrent ? 'bg-slate-100 text-slate-600' : 'bg-sahl-600 hover:bg-sahl-700 text-white'} font-bold text-xs py-3 rounded-xl">
+                        ${isCurrent ? 'Renew Plan' : 'Choose Plan'}
+                    </button>
+                </article>
+            `;
+        }).join('');
+    } catch (err) {
+        status.innerHTML = '<p class="text-sm text-rose-600">Could not load subscription details.</p>';
+        grid.innerHTML = '';
+    }
+}
+
+function closeSubscriptionCheckout() {
+    document.getElementById('subscription-checkout-modal')?.classList.add('hidden');
+    selectedSubscriptionPlan = null;
+}
+
+async function selectSubscription(planName) {
+    selectedSubscriptionPlan = planName;
+    if (planName === 'Free') {
+        await activateSubscription('Free', null);
+        return;
+    }
+    const prices = { Basic: 99, Premium: 199, Business: 399 };
+    document.getElementById('checkout-plan-name').textContent = `${planName} Plan`;
+    document.getElementById('checkout-plan-price').textContent = `${prices[planName]} EGP`;
+    document.getElementById('subscription-checkout-modal')?.classList.remove('hidden');
+}
+
+async function paySubscription() {
+    if (!selectedSubscriptionPlan) return;
+    const method = document.querySelector('input[name="subscription-payment"]:checked')?.value;
+    await activateSubscription(selectedSubscriptionPlan, method);
+}
+
+async function activateSubscription(planName, paymentMethod) {
+    try {
+        const response = await fetch(`${API_BASE_URL}/subscription/activate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders() },
+            body: JSON.stringify({ plan_name: planName, payment_method: paymentMethod })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.message || 'Could not activate subscription');
+        closeSubscriptionCheckout();
+        await loadSubscriptions();
+        showToast(data.message || 'Subscription activated successfully.', 'success');
+    } catch (err) {
+        showToast(err.message || 'Could not activate subscription.', 'error');
+    }
 }
 
 // RENDER & FILTER FUNCTIONS
@@ -307,6 +740,7 @@ function renderBrowsePage() {
     if (!grid) return;
     const val = id => document.getElementById(id)?.value;
     const category = val('browse-category-filter') || 'All';
+    const subcategory = val('browse-subcategory-filter') || 'All';
     const gov = val('f-gov') || 'All';
     const cond = val('f-condition') || 'All';
     const min = parseFloat(val('f-min'));
@@ -315,8 +749,9 @@ function renderBrowsePage() {
     const tokens = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
     let list = listingsData.filter(i => {
-        const hay = [i.title, i.category, i.gov, i.station].join(' ').toLowerCase();
+        const hay = [i.title, i.category, i.subcategory, i.keywords, i.gov, i.station, JSON.stringify(i.attributes || {})].join(' ').toLowerCase();
         return (category === 'All' || i.category === category)
+            && (subcategory === 'All' || i.subcategory === subcategory)
             && (gov === 'All' || i.gov === gov)
             && (cond === 'All' || conditionBucket(i.condition) === cond)
             && (isNaN(min) || i.price >= min)
@@ -350,11 +785,20 @@ function renderBrowsePage() {
 function resetFilters() {
     searchQuery = '';
     document.querySelectorAll('input[oninput^="handleGlobalSearch"]').forEach(i => i.value = '');
-    ['f-gov', 'f-condition', 'browse-category-filter'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'All'; });
+    ['f-gov', 'f-condition', 'browse-category-filter', 'browse-subcategory-filter'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'All'; });
     ['f-min', 'f-max'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     const sort = document.getElementById('f-sort');
     if (sort) sort.value = 'newest';
     renderBrowsePage();
+}
+
+function onBrowseCategoryChanged() {
+    const categoryName = document.getElementById('browse-category-filter')?.value || 'All';
+    const subcategorySelect = document.getElementById('browse-subcategory-filter');
+    if (!subcategorySelect) return;
+    const category = categoryDefinitions.find(item => item.name === categoryName);
+    subcategorySelect.innerHTML = '<option value="All">All Subcategories</option>' +
+        (category?.subcategories || []).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
 }
 
 function filterByCategory(cat) {
@@ -380,7 +824,17 @@ function handleGlobalSearch(query) {
 // SEARCH FILTER DROPDOWN (opens when the search bar is clicked)
 let lastResultCount = 0;
 const SEARCH_INPUT_SELECTOR = 'input[oninput^="handleGlobalSearch"]';
-const QUICK_CATEGORIES = ['All', 'Electronics', 'Mobile Phones', 'Fashion', 'Home & Furniture', 'Baby Items'];
+const QUICK_CATEGORIES = [
+    'All',
+    'Electronics & Computers',
+    'Phones & Tablets',
+    'Fashion & Accessories',
+    'Home & Furniture',
+    'Baby & Kids',
+    'Sports & Outdoors',
+    'Vehicles & Automotive',
+    'Books, Hobbies & Other',
+];
 const QUICK_GOVS = ['All', 'Cairo', 'Giza', 'Alexandria', 'Faiyum', 'Luxor', 'Sharqia', 'Dakahlia'];
 const QUICK_CONDITIONS = ['All', 'Like New', 'Good', 'Fair'];
 const QUICK_PRICES = [
@@ -538,6 +992,21 @@ function recommendedSkeletonHTML(count = 4) {
         </div>`).join('');
 }
 
+async function recordRecommendationEvent(recommendedId, sourceId = null, eventType = 'view') {
+    try {
+        await fetch(`${API_BASE_URL}/recommendations/event`, {
+            method: 'POST',
+            headers: authHeaders({'Content-Type':'application/json'}),
+            body: JSON.stringify({
+                recommended_listing_id: recommendedId,
+                source_listing_id: sourceId,
+                event_type: eventType,
+                visitor_id: getVisitorId(),
+            }),
+        });
+    } catch (e) {}
+}
+
 // Draws the "Recommended for you" section from an API response. Returns false if there is nothing to show.
 function paintRecommended(data) {
     const wrap = document.getElementById('recs-wrap');
@@ -548,6 +1017,9 @@ function paintRecommended(data) {
         return false;
     }
     grid.innerHTML = items.map(createListingCardHTML).join('');
+    grid.querySelectorAll('[data-product-id]').forEach(card => {
+        card.addEventListener('click', () => recordRecommendationEvent(Number(card.dataset.productId), null, 'view'));
+    });
     const reason = document.getElementById('recs-reason');
     if (reason) {
         const names = (data.based_on || []).slice(0, 2).map(b => b.title);
@@ -673,6 +1145,9 @@ async function toggleFavorite(id) {
         syncFavoriteButtons();
         showToast("Couldn't update favorites. Is the server running?", 'error');
         return;
+    }
+    if (!wasFavorite) {
+        recordRecommendationEvent(id, activeListingId, 'favorite');
     }
     showToast(wasFavorite ? 'Removed from favorites' : 'Saved to favorites', 'success');
     if (activeView === 'favorites') renderFavoritesPage();
@@ -836,12 +1311,15 @@ async function loadListingSimilar(id) {
     }
     if (activeListingId !== id || activeView !== 'listing' || !items.length) return;
     grid.innerHTML = items.map(createListingCardHTML).join('');
+    grid.querySelectorAll('[data-product-id]').forEach(card => {
+        card.addEventListener('click', () => recordRecommendationEvent(Number(card.dataset.productId), id, 'view'));
+    });
     wrap.classList.remove('hidden');
 }
 
 function createListingCardHTML(item) {
     return `
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden hover:shadow-xl transition-all duration-300 flex flex-col justify-between group">
+        <div data-product-id="${Number(item.id)}" class="bg-white rounded-2xl border border-slate-200 overflow-hidden hover:shadow-xl transition-all duration-300 flex flex-col justify-between group">
             <div onclick="openListing(${Number(item.id)})" class="cursor-pointer">
                 <div class="relative h-48 overflow-hidden bg-slate-100">
                     <img src="${esc(item.image)}" alt="${esc(item.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.src='https://placehold.co/400x300/f1f5f9/0f172a?text=Sahl+Listing'">
@@ -878,39 +1356,33 @@ function createListingCardHTML(item) {
 }
 
 // AUTHENTICATION LOGIC
-function toggleAuthMode(mode) {
-    const isSignUp = mode === 'signup';
-    authMode = mode;
-    clearAuthError();
-    document.getElementById('signup-extra-fields').classList.toggle('hidden', !isSignUp);
-    document.getElementById('auth-submit-btn').innerText = isSignUp ? "Create Account & Verify ID" : "Sign In";
-
-    document.getElementById('auth-tab-signin').className = isSignUp 
-        ? "flex-1 text-center font-bold text-slate-400 pb-2 hover:text-slate-700 transition-all" 
-        : "flex-1 text-center font-bold text-sahl-600 border-b-2 border-sahl-600 pb-2 transition-all";
-
-    document.getElementById('auth-tab-signup').className = isSignUp 
-        ? "flex-1 text-center font-bold text-sahl-600 border-b-2 border-sahl-600 pb-2 transition-all" 
-        : "flex-1 text-center font-bold text-slate-400 pb-2 hover:text-slate-700 transition-all";
-}
-
-async function handleAuthSubmit(e) {
+async function handleAuthSubmit(e, mode = 'signin') {
     e.preventDefault();
-    clearAuthError();
+    authMode = mode;
+    const isSignUp = mode === 'signup';
+    const errorId = isSignUp ? 'signup-error' : 'auth-error';
+    const errorEl = document.getElementById(errorId);
+    if (errorEl) errorEl.classList.add('hidden');
 
-    const isSignUp = authMode === 'signup';
-    const email = document.getElementById('auth-identity').value.trim().toLowerCase();
-    const password = document.getElementById('auth-password').value;
+    const email = document.getElementById(isSignUp ? 'signup-identity' : 'auth-identity').value.trim().toLowerCase();
+    const password = document.getElementById(isSignUp ? 'signup-password' : 'auth-password').value;
     const name = (document.getElementById('auth-fullname')?.value || '').trim();
     const governorate = document.getElementById('auth-gov')?.value || 'Cairo';
 
-    if (!/^\S+@\S+\.\S+$/.test(email)) return showAuthError('Please enter a valid email address.');
-    if (isSignUp && !name) return showAuthError('Please enter your full name.');
-    if (isSignUp && password.length < 8) return showAuthError('Password must be at least 8 characters.');
-    if (!password) return showAuthError('Please enter your password.');
+    const showFormError = msg => {
+        if (errorEl) {
+            errorEl.innerText = msg;
+            errorEl.classList.remove('hidden');
+        }
+    };
 
-    const btn = document.getElementById('auth-submit-btn');
-    const idleLabel = isSignUp ? 'Create Account & Verify ID' : 'Sign In';
+    if (!/^\S+@\S+\.\S+$/.test(email)) return showFormError('Please enter a valid email address.');
+    if (isSignUp && !name) return showFormError('Please enter your full name.');
+    if (isSignUp && password.length < 8) return showFormError('Password must be at least 8 characters.');
+    if (!password) return showFormError('Please enter your password.');
+
+    const btn = document.getElementById(isSignUp ? 'signup-submit-btn' : 'auth-submit-btn');
+    const idleLabel = isSignUp ? 'Create Account' : 'Sign In';
     btn.disabled = true;
     btn.innerText = 'Please wait...';
 
@@ -924,7 +1396,7 @@ async function handleAuthSubmit(e) {
 
         // Only a real success from the server signs the user in. Never fall back to a fake session.
         if (!response.ok || !data.success || !data.token || !data.user) {
-            showAuthError(data.message || 'Something went wrong. Please try again.');
+            showFormError(data.message || 'Something went wrong. Please try again.');
             return;
         }
 
@@ -933,7 +1405,7 @@ async function handleAuthSubmit(e) {
         saveSession();
         updateUserUI();
         onIdentityChanged();
-        document.getElementById('auth-password').value = '';
+        document.getElementById(isSignUp ? 'signup-password' : 'auth-password').value = '';
         hideAuthNotice();
         showToast(isSignUp ? `Welcome to Sahl, ${currentUser.name}!` : `Signed in as ${currentUser.name}`, 'success');
 
@@ -945,7 +1417,7 @@ async function handleAuthSubmit(e) {
             navigateTo('home');
         }
     } catch (err) {
-        showAuthError("Can't reach the server. Make sure the backend is running on port 5000.");
+        showFormError("Can't reach the server. Make sure the backend is running on port 5000.");
     } finally {
         btn.disabled = false;
         btn.innerText = idleLabel;
@@ -1088,11 +1560,33 @@ function closeBuyModal() {
     document.getElementById('buy-modal').classList.add('hidden');
 }
 
-function confirmEscrowPurchase() {
+async function confirmEscrowPurchase() {
     if (currentSelectedListingForBuy) trackView(currentSelectedListingForBuy.id, 'purchase');
-    closeBuyModal();
     const station = document.getElementById('buy-modal-station-select')?.value;
-    showToast(`Purchase request created! Payment held in Sahl Escrow. Track parcel at ${station}.`, 'success');
+    if (currentSelectedListingForBuy) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/orders`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', ...authHeaders()},
+                body: JSON.stringify({
+                    listing_id: currentSelectedListingForBuy.id,
+                    payment_method: 'Escrow',
+                    pickup_station: station,
+                }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.message || 'Could not create order');
+            closeBuyModal();
+            recordRecommendationEvent(currentSelectedListingForBuy.id, activeListingId, 'purchase');
+            showToast(`Purchase request created! Order #${data.order.id} is pending.`, 'success');
+            return;
+        } catch (err) {
+            showToast(err.message || 'Could not create order.', 'error');
+            return;
+        }
+    }
+    closeBuyModal();
+    showToast(`Purchase request created! Track parcel at ${station}.`, 'success');
 }
 
 // TOAST NOTIFICATIONS

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sahl | سهل - Sell &amp; Buy Used Items Safely</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <script>
         // Apply saved (or system) theme before first paint to avoid a light flash
         try {
@@ -66,29 +67,12 @@
                     </div>
                 </div>
 
-                <!-- Global Search & Governorate Selector -->
-                <div class="hidden md:flex flex-1 max-w-xl items-center gap-2">
-                    <div class="relative flex-1">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                        <input type="text" id="global-search" oninput="handleGlobalSearch(this.value)" placeholder="Search iPhone, Playstation, Jackets, Laptops..." 
-                            class="w-full pl-9 pr-4 py-2 text-sm bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sahl-600 focus:bg-white transition-all">
-                    </div>
-                    <select id="gov-selector" onchange="filterListingsByGov(this.value)" class="py-2 px-3 text-sm bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sahl-600 text-slate-700 font-medium cursor-pointer">
-                        <option value="All">All Governorates</option>
-                        <option value="Cairo">Cairo (القاهرة)</option>
-                        <option value="Giza">Giza (الجيزة)</option>
-                        <option value="Alexandria">Alexandria (الإسكندرية)</option>
-                        <option value="Faiyum">Faiyum (الفيوم)</option>
-                        <option value="Luxor">Luxor (الأقصر)</option>
-                        <option value="Sharqia">Sharqia (الشرقية)</option>
-                        <option value="Dakahlia">Dakahlia (الدقهلية)</option>
-                    </select>
-                </div>
-
                 <!-- Navigation Links -->
                 <nav class="hidden lg:flex items-center gap-6 font-medium text-sm">
                     <button onclick="navigateTo('home')" class="nav-btn text-slate-600 hover:text-sahl-600 transition-colors py-1" id="nav-home">Home</button>
-                    <button onclick="navigateTo('browse')" class="nav-btn text-slate-600 hover:text-sahl-600 transition-colors py-1" id="nav-browse">Browse Ads</button>
+                    <button onclick="navigateTo('browse')" class="nav-btn text-slate-600 hover:text-sahl-600 transition-colors py-1" id="nav-browse">Browse Products</button>
+                    <button onclick="navigateTo('my-products')" class="nav-btn text-slate-600 hover:text-sahl-600 transition-colors py-1" id="nav-my-products">My Products</button>
+                    <button onclick="navigateTo('subscriptions')" class="nav-btn text-slate-600 hover:text-sahl-600 transition-colors py-1" id="nav-subscriptions">Subscription</button>
                     <button onclick="navigateTo('favorites')" class="nav-btn text-slate-600 hover:text-sahl-600 transition-colors py-1 flex items-center gap-1.5" id="nav-favorites">
                         <i class="fa-regular fa-heart text-xs"></i>
                         <span>Favorites</span>
@@ -108,10 +92,14 @@
                         <i class="fa-regular fa-user text-base"></i>
                         <span id="user-btn-label" class="hidden sm:inline">Sign In</span>
                     </button>
+                    <button id="logout-button" onclick="signOut()" class="hidden text-sm font-semibold text-rose-600 hover:text-rose-700 px-3 py-2 rounded-lg border border-rose-200 hover:border-rose-300 transition-colors flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-right-from-bracket text-sm"></i>
+                        <span>Logout</span>
+                    </button>
                     
-                    <button onclick="openPostAdModal()" class="bg-sahl-600 hover:bg-sahl-700 text-white font-semibold text-sm px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center gap-2 transform active:scale-95">
+                    <button id="nav-post-ad" onclick="openPostAdModal()" class="bg-sahl-600 hover:bg-sahl-700 text-white font-semibold text-sm px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center gap-2 transform active:scale-95">
                         <i class="fa-solid fa-plus text-xs"></i>
-                        <span>Post Ad</span>
+                        <span>Add Product</span>
                     </button>
 
                     <!-- Mobile Menu Button -->
@@ -122,22 +110,17 @@
             </div>
         </div>
 
-        <!-- Mobile Search Dropdown -->
-        <div class="p-3 bg-slate-50 border-t border-slate-200 md:hidden flex flex-col gap-2">
-            <div class="relative w-full">
-                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                <input type="text" oninput="handleGlobalSearch(this.value)" placeholder="Search iPhone, Jacket, TV..." 
-                    class="w-full pl-9 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sahl-600">
-            </div>
-        </div>
-
         <!-- Mobile Drawer Navigation -->
         <div id="mobile-menu" class="hidden lg:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-4 space-y-2">
-            <button onclick="navigateTo('home'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Home</button>
-            <button onclick="navigateTo('browse'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Browse Listings</button>
-            <button onclick="navigateTo('favorites'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Favorites</button>
+            <button id="mobile-nav-home" onclick="navigateTo('home'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Home</button>
+            <button onclick="navigateTo('browse'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Browse Products</button>
+            <button id="mobile-nav-favorites" onclick="navigateTo('favorites'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Favorites</button>
+            <button id="mobile-nav-my-products" onclick="navigateTo('my-products'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">My Products</button>
+            <button id="mobile-nav-subscriptions" onclick="navigateTo('subscriptions'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Subscription</button>
             <button onclick="navigateTo('stations'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Stations & Tracking Explorer</button>
-            <button onclick="navigateTo('auth'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Sign In / Register</button>
+            <button id="mobile-nav-signin" onclick="navigateTo('auth'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Sign In</button>
+            <button id="mobile-nav-signup" onclick="navigateTo('signup'); toggleMobileMenu()" class="block w-full text-left py-2 px-3 text-slate-700 font-medium hover:bg-slate-100 rounded-lg">Create Account</button>
+            <button id="mobile-logout-button" onclick="signOut(); toggleMobileMenu()" class="hidden w-full text-left py-2 px-3 text-rose-600 font-medium hover:bg-rose-50 rounded-lg">Logout</button>
         </div>
         <!-- Search filter dropdown (opens when the search bar is clicked) -->
         <div id="search-filter-panel" class="hidden absolute left-1/2 -translate-x-1/2 top-full mt-2 w-[calc(100%-1.5rem)] max-w-2xl max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 z-50"></div>
@@ -223,57 +206,6 @@
                 </div>
             </div>
 
-            <!-- Categories Grid -->
-            <div class="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex items-center justify-between mb-8">
-                    <div>
-                        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Popular Categories</h2>
-                        <p class="text-xs text-slate-500">Verified listings across Egypt</p>
-                    </div>
-                    <button onclick="navigateTo('browse')" class="text-xs font-bold text-sahl-600 hover:text-sahl-700 flex items-center gap-1">
-                        View All <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                </div>
-
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                    <div onclick="filterByCategory('Electronics')" class="bg-white p-5 rounded-2xl border border-slate-200 text-center hover:border-sahl-600 hover:shadow-md transition-all cursor-pointer group">
-                        <div class="w-12 h-12 mx-auto rounded-full bg-teal-50 text-sahl-600 flex items-center justify-center text-xl mb-3 group-hover:scale-110 transition-transform">
-                            <i class="fa-solid fa-laptop"></i>
-                        </div>
-                        <h4 class="font-bold text-slate-800 text-sm">Electronics</h4>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Laptops, Consoles</p>
-                    </div>
-                    <div onclick="filterByCategory('Mobile Phones')" class="bg-white p-5 rounded-2xl border border-slate-200 text-center hover:border-sahl-600 hover:shadow-md transition-all cursor-pointer group">
-                        <div class="w-12 h-12 mx-auto rounded-full bg-sky-50 text-sky-600 flex items-center justify-center text-xl mb-3 group-hover:scale-110 transition-transform">
-                            <i class="fa-solid fa-mobile-screen-button"></i>
-                        </div>
-                        <h4 class="font-bold text-slate-800 text-sm">Mobile Phones</h4>
-                        <p class="text-[11px] text-slate-400 mt-0.5">iPhones, Androids</p>
-                    </div>
-                    <div onclick="filterByCategory('Fashion')" class="bg-white p-5 rounded-2xl border border-slate-200 text-center hover:border-sahl-600 hover:shadow-md transition-all cursor-pointer group">
-                        <div class="w-12 h-12 mx-auto rounded-full bg-rose-50 text-rose-600 flex items-center justify-center text-xl mb-3 group-hover:scale-110 transition-transform">
-                            <i class="fa-solid fa-shirt"></i>
-                        </div>
-                        <h4 class="font-bold text-slate-800 text-sm">Fashion</h4>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Apparel, Sneakers</p>
-                    </div>
-                    <div onclick="filterByCategory('Home & Furniture')" class="bg-white p-5 rounded-2xl border border-slate-200 text-center hover:border-sahl-600 hover:shadow-md transition-all cursor-pointer group">
-                        <div class="w-12 h-12 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center text-xl mb-3 group-hover:scale-110 transition-transform">
-                            <i class="fa-solid fa-couch"></i>
-                        </div>
-                        <h4 class="font-bold text-slate-800 text-sm">Home & Furniture</h4>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Tables, Decor</p>
-                    </div>
-                    <div onclick="filterByCategory('Baby Items')" class="bg-white p-5 rounded-2xl border border-slate-200 text-center hover:border-sahl-600 hover:shadow-md transition-all cursor-pointer group">
-                        <div class="w-12 h-12 mx-auto rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl mb-3 group-hover:scale-110 transition-transform">
-                            <i class="fa-solid fa-baby-carriage"></i>
-                        </div>
-                        <h4 class="font-bold text-slate-800 text-sm">Baby & Kids</h4>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Strollers, Toys</p>
-                    </div>
-                </div>
-            </div>
-
             <!-- Recommended (collaborative filtering) -->
             <div id="recs-wrap" class="hidden py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <span class="text-xs font-extrabold text-sahl-700 uppercase tracking-wider">Picked for you</span>
@@ -287,18 +219,16 @@
         <section id="view-browse" class="spa-view hidden py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                 <div>
-                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Browse Marketplace Ads</h1>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Browse Marketplace Products</h1>
                     <p class="text-xs text-slate-500 mt-1">Filter clean second-hand items with guaranteed station delivery in Egypt</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <label class="text-xs text-slate-500 font-semibold">Category:</label>
-                    <select id="browse-category-filter" onchange="renderBrowsePage()" class="text-xs bg-white border border-slate-200 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-sahl-600">
+                    <select id="browse-category-filter" onchange="onBrowseCategoryChanged(); renderBrowsePage()" class="text-xs bg-white border border-slate-200 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-sahl-600">
                         <option value="All">All Categories</option>
-                        <option value="Electronics">Electronics</option>
-                        <option value="Mobile Phones">Mobile Phones</option>
-                        <option value="Fashion">Fashion</option>
-                        <option value="Home & Furniture">Home & Furniture</option>
-                        <option value="Baby Items">Baby Items</option>
+                    </select>
+                    <select id="browse-subcategory-filter" onchange="renderBrowsePage()" class="text-xs bg-white border border-slate-200 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-sahl-600">
+                        <option value="All">All Subcategories</option>
                     </select>
                 </div>
             </div>
@@ -329,6 +259,26 @@
             <div id="favorites-grid" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 <!-- Saved ads rendered by JS -->
             </div>
+        </section>
+
+        <!-- VIEW: MY PRODUCTS -->
+        <section id="view-my-products" class="spa-view hidden py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-8">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">My Products</h1>
+                <p class="text-xs text-slate-500 mt-1">Manage the products you have published.</p>
+            </div>
+            <div id="my-products-grid" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+        </section>
+
+        <!-- VIEW: SELLER SUBSCRIPTION -->
+        <section id="view-subscriptions" class="spa-view hidden py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-8">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Subscription Plans</h1>
+                <p class="text-xs text-slate-500 mt-1">Choose the plan that fits your selling needs.</p>
+            </div>
+
+            <div id="subscription-status" class="mb-6"></div>
+            <div id="subscription-plans" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5"></div>
         </section>
 
         <!-- VIEW: LISTING DETAIL PAGE (opens when an ad is clicked) -->
@@ -449,7 +399,7 @@
             </div>
         </section>
 
-        <!-- VIEW 4: AUTHENTICATION / SIGN IN PAGE -->
+        <!-- VIEW 4: SIGN IN PAGE -->
         <section id="view-auth" class="spa-view hidden py-12 px-4 max-w-md mx-auto">
             <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-xl">
                 <!-- Auth Notice Banner for Unauthenticated Actions -->
@@ -461,14 +411,10 @@
                     </div>
                 </div>
 
-                <!-- Auth Toggle Header -->
-                <div class="flex items-center border-b border-slate-200 pb-4 mb-6">
-                    <button onclick="toggleAuthMode('signin')" id="auth-tab-signin" class="flex-1 text-center font-bold text-sahl-600 border-b-2 border-sahl-600 pb-2 transition-all">Sign In</button>
-                    <button onclick="toggleAuthMode('signup')" id="auth-tab-signup" class="flex-1 text-center font-bold text-slate-400 pb-2 hover:text-slate-700 transition-all">Create Account</button>
-                </div>
+                <h1 class="text-2xl font-extrabold text-slate-900 border-b border-slate-200 pb-4 mb-6">Sign In</h1>
 
                 <!-- Auth Form -->
-                <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                <form id="auth-form" onsubmit="handleAuthSubmit(event, 'signin')" class="space-y-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Email</label>
                         <input type="email" id="auth-identity" required autocomplete="email" placeholder="you@example.com" 
@@ -481,32 +427,17 @@
                             class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
                     </div>
 
-                    <!-- SignUp Extra Fields -->
-                    <div id="signup-extra-fields" class="hidden space-y-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Full Name (Matching National ID)</label>
-                            <input type="text" id="auth-fullname" placeholder="e.g. Ahmed Mahmoud" 
-                                class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Primary Governorate</label>
-                            <select id="auth-gov" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
-                                <option>Cairo</option>
-                                <option>Giza</option>
-                                <option>Alexandria</option>
-                                <option>Faiyum</option>
-                                <option>Luxor</option>
-                                <option>Sharqia</option>
-                            </select>
-                        </div>
-                    </div>
-
                     <p id="auth-error" role="alert" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
 
                     <button type="submit" id="auth-submit-btn" class="w-full bg-sahl-600 hover:bg-sahl-700 text-white font-bold py-3 rounded-xl shadow-md transition-all text-sm mt-2">
                         Sign In
                     </button>
                 </form>
+
+                <p class="mt-5 text-center text-sm text-slate-600">
+                    New to Sahl?
+                    <button type="button" onclick="navigateTo('signup')" class="font-bold text-sahl-600 hover:text-sahl-700">Create an account</button>
+                </p>
 
                 <!-- Security Assurance -->
                 <div class="mt-6 pt-5 border-t border-slate-100 flex items-center gap-3 text-xs text-slate-500">
@@ -516,66 +447,59 @@
             </div>
         </section>
 
+        <!-- VIEW 5: CREATE ACCOUNT PAGE -->
+        <section id="view-signup" class="spa-view hidden py-12 px-4 max-w-md mx-auto">
+            <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-xl">
+                <h1 class="text-2xl font-extrabold text-slate-900 border-b border-slate-200 pb-4 mb-6">Create Account</h1>
+
+                <form id="signup-form" onsubmit="handleAuthSubmit(event, 'signup')" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Full Name (Matching National ID)</label>
+                        <input type="text" id="auth-fullname" required autocomplete="name" placeholder="e.g. Ahmed Mahmoud"
+                            class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Email</label>
+                        <input type="email" id="signup-identity" required autocomplete="email" placeholder="you@example.com"
+                            class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                        <input type="password" id="signup-password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"
+                            class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Primary Governorate</label>
+                        <select id="auth-gov" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
+                            <option>Cairo</option>
+                            <option>Giza</option>
+                            <option>Alexandria</option>
+                            <option>Faiyum</option>
+                            <option>Luxor</option>
+                            <option>Sharqia</option>
+                        </select>
+                    </div>
+
+                    <p id="signup-error" role="alert" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+
+                    <button type="submit" id="signup-submit-btn" class="w-full bg-sahl-600 hover:bg-sahl-700 text-white font-bold py-3 rounded-xl shadow-md transition-all text-sm mt-2">
+                        Create Account
+                    </button>
+                </form>
+
+                <p class="mt-5 text-center text-sm text-slate-600">
+                    Already have an account?
+                    <button type="button" onclick="navigateTo('auth')" class="font-bold text-sahl-600 hover:text-sahl-700">Sign in</button>
+                </p>
+            </div>
+        </section>
+
     </main>
 
     <!-- FOOTER -->
-    <footer class="bg-sahl-navy text-slate-300 pt-12 pb-8 border-t border-slate-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
-                <!-- Brand Info -->
-                <div class="space-y-3">
-                    <div class="flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-lg bg-sahl-600 text-white font-extrabold flex items-center justify-center text-lg">س</div>
-                        <span class="font-extrabold text-xl text-white tracking-tight">Sahl | سهل</span>
-                    </div>
-                    <p class="text-xs text-slate-400 leading-relaxed">
-                        Sell and buy used items safely across Egypt.
-                    </p>
-                </div>
-
-                <!-- Quick Navigation -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-sahl-gold mb-3">Quick Navigation</h4>
-                    <ul class="space-y-2 text-xs">
-                        <li><button onclick="navigateTo('home')" class="hover:text-white transition-colors">Home Page</button></li>
-                        <li><button onclick="navigateTo('browse')" class="hover:text-white transition-colors">Browse Classified Ads</button></li>
-                        <li><button onclick="navigateTo('stations')" class="hover:text-white transition-colors">Station Directory (27 Govs)</button></li>
-                        <li><button onclick="navigateTo('stations'); switchStationTab('tracker')" class="hover:text-white transition-colors">Shipment Tracker</button></li>
-                    </ul>
-                </div>
-
-                <!-- Coverage Governorates -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-sahl-gold mb-3">Major Station Hubs</h4>
-                    <ul class="space-y-2 text-xs text-slate-400">
-                        <li>Greater Cairo (Nasr City, Maadi, Dokki)</li>
-                        <li>Alexandria (Smouha Hub)</li>
-                        <li>Faiyum Station</li>
-                        <li>Luxor & Upper Egypt Line</li>
-                    </ul>
-                </div>
-
-                <!-- Contact & Legal -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-sahl-gold mb-3">Trust & Compliance</h4>
-                    <p class="text-xs text-slate-400 leading-relaxed mb-2">
-                        Escrow accounts managed via CBE licensed Egyptian payment partners.
-                    </p>
-                    <div class="flex items-center gap-2 text-slate-400 text-sm">
-                        <i class="fa-solid fa-lock text-sahl-gold"></i>
-                        <span class="text-xs">256-Bit SSL Escrow Encrypted</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-                <p>© 2026 Sahl Egypt Marketplace Inc. All rights reserved.</p>
-                <div class="flex gap-4">
-                    <a href="#" class="hover:text-slate-300">Privacy Policy</a>
-                    <a href="#" class="hover:text-slate-300">Terms of Escrow</a>
-                    <a href="#" class="hover:text-slate-300">Prohibited Items</a>
-                </div>
-            </div>
+    <footer class="bg-sahl-navy border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 text-center">
+            <p class="text-xs text-slate-400">© 2026 Sahl Egypt Marketplace Inc. All rights reserved.</p>
         </div>
     </footer>
 
@@ -639,7 +563,44 @@
         </div>
     </div>
 
-    <!-- MODAL 2: POST AD / CREATE LISTING MODAL -->
+    <!-- MODAL 2: SUBSCRIPTION CHECKOUT -->
+    <div id="subscription-checkout-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+            <div class="flex items-start justify-between mb-5">
+                <div>
+                    <p class="text-xs font-bold text-sahl-600 uppercase">Demo Checkout</p>
+                    <h3 class="text-xl font-bold text-slate-900">Subscription Payment</h3>
+                </div>
+                <button type="button" onclick="closeSubscriptionCheckout()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-5 flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500">Selected plan</p>
+                    <p id="checkout-plan-name" class="font-extrabold text-slate-900"></p>
+                </div>
+                <p id="checkout-plan-price" class="font-extrabold text-sahl-700"></p>
+            </div>
+            <label class="block text-xs font-bold text-slate-700 mb-2">Payment Method</label>
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <label class="border border-slate-200 rounded-xl p-3 cursor-pointer has-[:checked]:border-sahl-600 has-[:checked]:bg-sahl-50">
+                    <input type="radio" name="subscription-payment" value="Credit/Debit Card" checked class="mr-2">
+                    <span class="text-xs font-bold">Credit/Debit Card</span>
+                </label>
+                <label class="border border-slate-200 rounded-xl p-3 cursor-pointer has-[:checked]:border-sahl-600 has-[:checked]:bg-sahl-50">
+                    <input type="radio" name="subscription-payment" value="Digital Wallet" class="mr-2">
+                    <span class="text-xs font-bold">Digital Wallet</span>
+                </label>
+            </div>
+            <button type="button" onclick="paySubscription()" class="w-full bg-sahl-600 hover:bg-sahl-700 text-white font-bold py-3 rounded-xl shadow-md">
+                Pay Now
+            </button>
+            <p class="text-[10px] text-slate-400 text-center mt-3">Demo payment only. No real payment or card details are used.</p>
+        </div>
+    </div>
+
+    <!-- MODAL 3: POST AD / CREATE LISTING MODAL -->
     <div id="post-ad-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto relative">
             <button onclick="closePostAdModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 text-lg">
@@ -648,7 +609,7 @@
 
             <div class="mb-6">
                 <span class="text-xs font-bold text-sahl-600 uppercase">Sell with Station Delivery</span>
-                <h3 class="text-xl font-bold text-slate-900">Post a Classified Listing</h3>
+                <h3 id="post-modal-title" class="text-xl font-bold text-slate-900">Add a Product</h3>
             </div>
 
             <form onsubmit="handlePostAdSubmit(event)" class="space-y-4 text-xs">
@@ -658,23 +619,38 @@
                         class="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sahl-600">
                 </div>
 
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Listing Image</label>
+                    <input type="file" id="post-image" accept="image/jpeg,image/png,image/webp"
+                        onchange="previewPostImage(event)"
+                        class="block w-full text-xs text-slate-500 file:mr-3 file:border-0 file:rounded-lg file:bg-sahl-50 file:px-3 file:py-2 file:font-bold file:text-sahl-700">
+                    <img id="post-image-preview" alt="Listing image preview"
+                        class="hidden w-full h-40 object-cover rounded-xl border border-slate-200 mt-3">
+                </div>
+
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Category</label>
-                        <select id="post-category" class="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sahl-600 font-medium">
-                            <option>Electronics</option>
-                            <option>Mobile Phones</option>
-                            <option>Fashion</option>
-                            <option>Home & Furniture</option>
-                            <option>Baby Items</option>
+                        <select id="post-category" onchange="onPostCategoryChanged()" class="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sahl-600 font-medium">
+                            <option value="">Select category</option>
                         </select>
                     </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Subcategory</label>
+                        <select id="post-subcategory" onchange="onPostSubcategoryChanged()" class="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sahl-600 font-medium">
+                            <option value="">Select subcategory</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Price (EGP)</label>
                         <input type="number" id="post-price" required placeholder="e.g. 14500" 
                             class="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sahl-600">
                     </div>
                 </div>
+
+                <div id="post-category-attributes" class="grid grid-cols-2 gap-4 hidden"></div>
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
@@ -698,39 +674,27 @@
                     </div>
                 </div>
 
-                <!-- Tiered Upgrade Plan Picker -->
-                <div class="pt-2">
-                    <label class="block font-bold text-slate-700 mb-2">Select Listing Visibility Plan:</label>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <label class="border border-slate-200 rounded-xl p-2.5 text-center cursor-pointer hover:border-sahl-600 has-[:checked]:border-sahl-600 has-[:checked]:bg-sahl-50">
-                            <input type="radio" name="listing_tier" value="Free" checked class="hidden">
-                            <div class="font-bold text-slate-800">Free</div>
-                            <div class="text-[10px] text-slate-500">30 Days</div>
-                            <div class="text-[10px] font-bold text-sahl-700 mt-1">0 EGP</div>
-                        </label>
-                        <label class="border border-slate-200 rounded-xl p-2.5 text-center cursor-pointer hover:border-sahl-600 has-[:checked]:border-sahl-600 has-[:checked]:bg-sahl-50">
-                            <input type="radio" name="listing_tier" value="Renewal" class="hidden">
-                            <div class="font-bold text-slate-800">Renewal</div>
-                            <div class="text-[10px] text-slate-500">+30 Days Extension</div>
-                            <div class="text-[10px] font-bold text-sahl-700 mt-1">50 EGP</div>
-                        </label>
-                        <label class="border border-slate-200 rounded-xl p-2.5 text-center cursor-pointer hover:border-sahl-600 has-[:checked]:border-sahl-600 has-[:checked]:bg-sahl-50">
-                            <input type="radio" name="listing_tier" value="Boost" class="hidden">
-                            <div class="font-bold text-slate-800">Boost</div>
-                            <div class="text-[10px] text-slate-500">14 Days Top Spot</div>
-                            <div class="text-[10px] font-bold text-sahl-700 mt-1">100 EGP</div>
-                        </label>
-                        <label class="border border-slate-200 rounded-xl p-2.5 text-center cursor-pointer hover:border-sahl-600 has-[:checked]:border-sahl-600 has-[:checked]:bg-sahl-50">
-                            <input type="radio" name="listing_tier" value="Business" class="hidden">
-                            <div class="font-bold text-slate-800">Business</div>
-                            <div class="text-[10px] text-slate-500">Pro Badge + Stats</div>
-                            <div class="text-[10px] font-bold text-sahl-700 mt-1">500 EGP/mo</div>
-                        </label>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Recommendation Keywords</label>
+                    <div class="relative">
+                        <button type="button" id="keyword-menu-button" onclick="toggleKeywordMenu()"
+                            class="w-full flex items-center justify-between text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-500 hover:border-sahl-600 focus:outline-none focus:ring-2 focus:ring-sahl-600">
+                            <span id="keyword-menu-label">Select keywords</span>
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                        <div id="keyword-menu" class="hidden absolute z-20 mt-2 w-full max-h-52 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg p-2">
+                        </div>
                     </div>
+                    <input type="hidden" id="post-keywords" value="">
+                    <p class="text-[10px] text-slate-500 mt-1">Choose one or more keywords to help Sahl recommend this product.</p>
+                </div>
+
+                <div class="rounded-xl border border-sahl-100 bg-sahl-50 px-4 py-3 text-sahl-800">
+                    <span class="font-bold">Free to publish.</span> Every product is included in recommendations.
                 </div>
 
                 <button type="submit" class="w-full bg-sahl-600 hover:bg-sahl-700 text-white font-bold py-3.5 rounded-xl shadow-md transition-all text-sm mt-4">
-                    Publish Ad & Get Station Barcode
+                    Publish Product & Get Station Barcode
                 </button>
             </form>
         </div>
