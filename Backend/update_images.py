@@ -1,12 +1,15 @@
-"""Replace the placeholder pictures of existing ads with real photos (see demo_images.py).
+"""Fix the pictures of existing ads (see demo_images.py).
 
     python update_images.py
 
-Only ads whose picture is still a placehold.co placeholder are changed, so photos you
-uploaded yourself are never touched. Safe to run again.
+Only placehold.co and loremflickr.com pictures are changed, so photos from anywhere
+else are never touched. Ads with no photo in demo_images.py get a labelled placeholder.
+Safe to run again.
 """
+from urllib.parse import quote_plus
+
 from database import get_connection
-from demo_images import PHOTO_BY_TITLE, photo_url
+from demo_images import photo_url
 
 
 def main():
@@ -14,17 +17,22 @@ def main():
     changed = 0
     try:
         with conn.cursor() as cur:
-            for title in PHOTO_BY_TITLE:
-                cur.execute(
-                    """UPDATE listings SET image = %s
-                       WHERE title = %s AND image LIKE 'https://placehold.co/%%'""",
-                    (photo_url(title), title),
-                )
-                changed += cur.rowcount
+            cur.execute(
+                """SELECT id, title, image FROM listings
+                   WHERE image LIKE 'https://placehold.co/%%'
+                      OR image LIKE '%%://loremflickr.com/%%'"""
+            )
+            for row in cur.fetchall():
+                new = photo_url(row["title"])
+                if not new and "loremflickr.com" in row["image"]:
+                    new = f"https://placehold.co/500x375.png?text={quote_plus(row['title'][:40])}"
+                if new and new != row["image"]:
+                    cur.execute("UPDATE listings SET image = %s WHERE id = %s", (new, row["id"]))
+                    changed += cur.rowcount
         conn.commit()
     finally:
         conn.close()
-    print(f"Updated {changed} ads with real photos.")
+    print(f"Updated {changed} ads.")
 
 
 if __name__ == "__main__":
