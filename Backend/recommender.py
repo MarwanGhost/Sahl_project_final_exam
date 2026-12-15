@@ -44,7 +44,7 @@ CF_MIN_SHARED = 2
 
 SIMILAR_LIMIT = 4       # "Similar Products"
 RECOMMEND_LIMIT = 8     # "Recommended For You"
-HISTORY_SIZE = 5        # how many recent listings define a visitor's taste
+HISTORY_SIZE = None        # how many recent listings define a visitor's taste
 RECENCY_DECAY = 0.85    # each older listing in the history counts a bit less
 BEST_SHARE = 0.5        # recommendations: 50% closest interest + 50% average
 
