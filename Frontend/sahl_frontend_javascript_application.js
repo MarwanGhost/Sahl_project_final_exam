@@ -5,6 +5,7 @@ const DEFAULT_TITLE = document.title;
 let activeView = 'home';
 let activeListingId = null;
 let listingReturnView = 'browse';
+let browseRecommendationIds = [];
 let currentSelectedListingForBuy = null;
 let currentUser = null;
 let pendingPostAdIntent = false;
@@ -157,6 +158,7 @@ async function fetchListings() {
         console.warn('Backend API offline. Using static client fallback data.', e);
         listingsData = getFallbackListings().map(normalizeListing);
     }
+    refreshBrowseRecommendations();
     renderBrowsePage();
     if (/^#listing-\d+$/.test(location.hash)) routeFromHash();
 }
@@ -209,6 +211,10 @@ function navigateTo(viewId) {
     if (viewId === 'favorites') renderFavoritesPage();
     if (viewId === 'my-products') loadMyProducts();
     if (viewId === 'subscriptions') loadSubscriptions();
+    if (viewId === 'browse') {
+        refreshBrowseRecommendations();
+        renderBrowsePage();
+    }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -768,6 +774,14 @@ function renderBrowsePage() {
             && tokens.every(t => hay.includes(t));
     });
 
+    if (sort === 'recommended') {
+        const rank = new Map(browseRecommendationIds.map((id, index) => [Number(id), index]));
+        list = [...list].sort((a, b) => {
+            const ai = rank.has(Number(a.id)) ? rank.get(Number(a.id)) : browseRecommendationIds.length + Number(a.id);
+            const bi = rank.has(Number(b.id)) ? rank.get(Number(b.id)) : browseRecommendationIds.length + Number(b.id);
+            return ai - bi;
+        });
+    }
     if (sort === 'price_asc') list = [...list].sort((a, b) => a.price - b.price);
     if (sort === 'price_desc') list = [...list].sort((a, b) => b.price - a.price);
     if (sort === 'popular') list = [...list].sort((a, b) => (b.views || 0) - (a.views || 0));
@@ -797,7 +811,7 @@ function resetFilters() {
     ['f-gov', 'f-condition', 'browse-category-filter', 'browse-subcategory-filter'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'All'; });
     ['f-min', 'f-max'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     const sort = document.getElementById('f-sort');
-    if (sort) sort.value = 'newest';
+    if (sort) sort.value = 'recommended';
     renderBrowsePage();
 }
 
@@ -983,7 +997,23 @@ function trackView(id, type = 'view') {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ listing_id: id, visitor_id: getVisitorId(), type })
-    }).then(() => renderRecommended()).catch(() => {});
+    }).then(() => {
+        renderRecommended();
+        refreshBrowseRecommendations();
+    }).catch(() => {});
+}
+
+async function refreshBrowseRecommendations() {
+    try {
+        const res = await fetch(
+            `${API_BASE_URL}/recommendations?visitor_id=${encodeURIComponent(getVisitorId())}`,
+            { headers: authHeaders() }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        browseRecommendationIds = ((data && data.listings) || []).map(item => Number(item.id));
+        if (activeView === 'browse') renderBrowsePage();
+    } catch (e) {}
 }
 
 function recsCacheKey() { return 'sahl_recs_cache:' + (currentUser?.email || 'guest'); }

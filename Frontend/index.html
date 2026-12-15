@@ -15,32 +15,7 @@
         } catch (e) {}
     </script>
     <link rel="stylesheet" href="sahl_custom_styles.css">
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        sahl: {
-                            50: '#f0fdfa',
-                            100: '#ccfbf1',
-                            500: '#14b8a6',
-                            600: '#0d9488',
-                            700: '#0f766e',
-                            800: '#115e59',
-                            900: '#134e4a',
-                            navy: '#0F172A',
-                            gold: '#F59E0B',
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="/tailwind.css">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom CSS -->
@@ -239,7 +214,7 @@
                 <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Condition</label><select id="f-condition" onchange="renderBrowsePage()" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-sahl-600"><option value="All">Any</option><option>Like New</option><option>Good</option><option>Fair</option></select></div>
                 <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min price (EGP)</label><input type="number" min="0" id="f-min" oninput="renderBrowsePage()" placeholder="0" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-sahl-600"></div>
                 <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Max price (EGP)</label><input type="number" min="0" id="f-max" oninput="renderBrowsePage()" placeholder="Any" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-sahl-600"></div>
-                <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Sort by</label><select id="f-sort" onchange="renderBrowsePage()" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-sahl-600"><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="popular">Most viewed</option></select></div>
+                <div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Sort by</label><select id="f-sort" onchange="renderBrowsePage()" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-sahl-600"><option value="recommended">Recommended</option><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="popular">Most viewed</option></select></div>
                 <button onclick="resetFilters()" class="text-xs font-bold text-sahl-700 hover:text-sahl-800 border border-sahl-100 bg-sahl-50 rounded-lg py-2 px-3 transition-colors">Clear filters</button>
             </div>
             <p id="browse-count" class="text-xs text-slate-500 font-semibold mb-4"></p>
@@ -704,6 +679,6 @@
     <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-md space-y-2 pointer-events-none"></div>
 
     <!-- External Application Script -->
-    <script src="sahl_frontend_javascript_application.js"></script>
+    <script src="sahl_frontend_javascript_application.js?v=20261213-browse-recs"></script>
 </body>
 </html>

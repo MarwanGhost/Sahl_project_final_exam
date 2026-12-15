@@ -1,6 +1,7 @@
 """Separate administrator authentication and dashboard API."""
 import hashlib
 import secrets
+from urllib.parse import unquote
 
 from flask import Blueprint, jsonify, request
 from werkzeug.security import check_password_hash
@@ -157,6 +158,7 @@ def admin_users():
 def update_admin_user(email):
     if not require_admin():
         return error("Administrator access required.", 401)
+    email = unquote(str(email).strip())
     data = get_json_dict()
     if str(email).lower() == "adminmail@gmail.com":
         return error("Cannot deactivate or change the primary administrator.", 403)
@@ -175,6 +177,7 @@ def update_admin_user(email):
 def admin_user_details(email):
     if not require_admin():
         return error("Administrator access required.", 401)
+    email = unquote(str(email).strip())
     user = fetch_one(
         """SELECT email,name,phone,governorate,role,is_active,
                   to_char(created_at,'YYYY-MM-DD') AS registration_date
@@ -182,7 +185,20 @@ def admin_user_details(email):
         (email,),
     )
     if not user:
-        return error("User not found", 404)
+        return jsonify({
+            "success": True,
+            "user": {
+                "email": email,
+                "name": "Deleted or unavailable",
+                "phone": "",
+                "governorate": "",
+                "role": "unknown",
+                "is_active": False,
+                "registration_date": "",
+            },
+            "products": [],
+            "orders": [],
+        })
     products = fetch_all(
         "SELECT id,title,category,price,status,to_char(date,'YYYY-MM-DD') AS date FROM listings WHERE lower(seller_email)=lower(%s)",
         (email,),
@@ -201,6 +217,7 @@ def admin_user_details(email):
 def admin_user_recommendations(email):
     if not require_admin():
         return error("Administrator access required.", 401)
+    email = unquote(str(email).strip())
     user = fetch_one(
         """SELECT email,name,role, is_active,
                   to_char(created_at,'YYYY-MM-DD') AS registration_date
@@ -208,7 +225,38 @@ def admin_user_recommendations(email):
         (email,),
     )
     if not user:
-        return error("User not found", 404)
+        empty_profile = {
+            "user_id": email,
+            "total_viewed": 0,
+            "total_favorites": 0,
+            "total_purchased": 0,
+            "categories": [],
+            "subcategories": [],
+            "brands": [],
+            "keywords": [],
+            "contributing_products": [],
+        }
+        return jsonify({
+            "success": True,
+            "profile": empty_profile,
+            "content": {
+                "weights": {"View": 1, "Favorite": 2, "Purchase": 3},
+                "explanation": "This user record is no longer available.",
+            },
+            "collaborative": {
+                "available": False,
+                "similar_user_count": 0,
+                "message": "This user record is no longer available.",
+            },
+            "hybrid": {
+                "content_weight": 50,
+                "collaborative_weight": 50,
+                "mode": "cold-start",
+                "cold_start": True,
+            },
+            "recommendations": [],
+            "history": [],
+        })
 
     visitor_id = "u_" + hashlib.sha256(user["email"].encode()).hexdigest()[:32]
 
@@ -324,6 +372,8 @@ def admin_user_recommendations(email):
                         mode = breakdown["mode"]
         if not based_on:
             method = "Fallback"
+        elif max_shared == 0:
+            method = "Cold-Start"
         elif max_shared >= recommender.CF_MIN_SHARED:
             method = "Hybrid"
         elif max_shared > 0:
@@ -362,6 +412,18 @@ def admin_user_recommendations(email):
 
     return jsonify({
         "success": True,
+        "parameters": {
+            "view_weight": recommender.VIEW_WEIGHT,
+            "favorite_weight": recommender.FAVORITE_WEIGHT,
+            "purchase_weight": recommender.PURCHASE_WEIGHT,
+            "cf_min_shared": recommender.CF_MIN_SHARED,
+            "history_size": recommender.HISTORY_SIZE,
+            "recency_decay": recommender.RECENCY_DECAY,
+            "cache_seconds": recommender.CACHE_SECONDS,
+            "content_category_weight": recommender.W_CATEGORY,
+            "content_brand_weight": recommender.W_BRAND,
+            "content_keyword_weight": recommender.W_KEYWORDS,
+        },
         "profile": {
             "user_id": user["email"],
             "total_viewed": len(viewed),
@@ -380,6 +442,8 @@ def admin_user_recommendations(email):
         "collaborative": {
             "available": collab_available,
             "similar_user_count": len(shared_users),
+            "shared_interaction_product_count": len(interacted_ids),
+            "shared_user_ids": sorted(shared_users)[:10],
             "message": collaborative_message,
         },
         "hybrid": {
@@ -387,6 +451,23 @@ def admin_user_recommendations(email):
             "collaborative_weight": collaborative_weight,
             "mode": mode,
             "cold_start": not activity or not collab_available,
+            "explanation": (
+                f"The system currently gives {content_weight}% weight to content similarity "
+                f"(category, brand, and keyword matching) and {collaborative_weight}% weight "
+                "to collaborative similarity (users who interacted with similar products). "
+                "This user is in cold-start mode because there is no enough shared interaction "
+                "data, so recommendations rely primarily on content and popularity fallback."
+                if not activity or not collab_available
+                else f"The system blends {content_weight}% content similarity with "
+                     f"{collaborative_weight}% collaborative similarity. Shared-user evidence "
+                     "is used progressively based on the number of overlapping interactions."
+            ),
+            "method_explanation": {
+                "cold_start": "No reliable shared-user evidence: content matching and trending products are used.",
+                "content": "Recommendations are ranked from category, brand, and keyword similarity.",
+                "collaborative": "Recommendations are influenced by products viewed or saved by similar users.",
+                "hybrid": "Content and collaborative scores are blended using the dynamic weights.",
+            },
         },
         "recommendations": recommendation_rows,
         "history": history[:30],

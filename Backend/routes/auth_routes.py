@@ -69,6 +69,12 @@ def signup():
         "INSERT INTO users (email, name, password_hash, governorate) VALUES (%s,%s,%s,%s)",
         (email, name, generate_password_hash(password), gov),
     )
+    execute(
+        """INSERT INTO seller_subscriptions (user_email, plan_name, started_at, expires_at)
+           VALUES (%s,'Free',CURRENT_DATE,CURRENT_DATE + 30)
+           ON CONFLICT (user_email) DO NOTHING""",
+        (email,),
+    )
     return _session({"email": email, "name": name, "governorate": gov})
 
 

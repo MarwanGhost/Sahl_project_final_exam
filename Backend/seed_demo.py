@@ -5,7 +5,8 @@
     python seed_demo.py --remove   # removes everything this script added
 
 What it creates
-  * 42 extra ads (is_seed = TRUE, so ads posted by real users still appear first).
+  * 240 extra ads - 30 in each category (is_seed = TRUE, so ads posted by real
+    users still appear first).
   * 96 fake shoppers called demo-<persona>-<n>. Each persona has a taste
     (Android fans, Apple fans, gamers, students, fashion, home, parents, bargain
     hunters); a shopper views 4-7 ads in their taste, now and then something random,
@@ -18,85 +19,174 @@ from urllib.parse import quote_plus
 
 from database import get_connection
 from demo_images import photo_url
+from category_system import normalize_keywords
 
 # category -> (background, text) colours of the placeholder image (same as seed.sql)
 COLORS = {
-    "Electronics": ("ccfbf1", "0f766e"),
-    "Mobile Phones": ("e0f2fe", "0369a1"),
-    "Fashion": ("ffe4e6", "be123c"),
+    "Electronics & Computers": ("ccfbf1", "0f766e"),
+    "Phones & Tablets": ("e0f2fe", "0369a1"),
+    "Fashion & Accessories": ("ffe4e6", "be123c"),
     "Home & Furniture": ("fef3c7", "b45309"),
-    "Baby Items": ("e0e7ff", "4338ca"),
+    "Baby & Kids": ("e0e7ff", "4338ca"),
+    "Sports & Outdoors": ("dcfce7", "166534"),
+    "Vehicles & Automotive": ("fee2e2", "991b1b"),
+    "Books, Hobbies & Other": ("f3e8ff", "7e22ce"),
 }
 
 LIKE_NEW, GOOD, FAIR = "Like New", "Good Condition", "Fair / Used"
 
-# (title, price, category, governorate, condition, seller)
-ADS = [
-    # ---- Mobile Phones
-    ("Samsung Galaxy S21 Ultra 256GB", 16500, "Mobile Phones", "Cairo", GOOD, "Mariam Adel"),
-    ("Samsung Galaxy A54 128GB", 9800, "Mobile Phones", "Giza", LIKE_NEW, "Yara Sherif"),
-    ("Samsung Galaxy Note 20 Ultra 256GB", 14200, "Mobile Phones", "Alexandria", GOOD, "Fady Nagy"),
-    ("iPhone 14 Pro 256GB Deep Purple", 36500, "Mobile Phones", "Cairo", LIKE_NEW, "Maged Sobhy"),
-    ("iPhone 11 64GB White", 10500, "Mobile Phones", "Dakahlia", FAIR, "Asmaa Refaat"),
-    ("iPhone 13 128GB Midnight", 23500, "Mobile Phones", "Giza", LIKE_NEW, "Ramy Farouk"),
-    ("Xiaomi Redmi Note 12 Pro 256GB", 7400, "Mobile Phones", "Sharqia", LIKE_NEW, "Doaa Mansour"),
-    ("Xiaomi Poco X5 Pro 5G", 6900, "Mobile Phones", "Faiyum", GOOD, "Ibrahim Saad"),
-    ("Oppo Reno 10 5G 256GB", 11200, "Mobile Phones", "Luxor", LIKE_NEW, "Hala Wagdy"),
-    ("Huawei P40 Pro 256GB", 8900, "Mobile Phones", "Alexandria", GOOD, "Samer Lashin"),
-    ("Realme 9 Pro+ 128GB", 5600, "Mobile Phones", "Cairo", GOOD, "Nermeen Abbas"),
-    # ---- Electronics
-    ("Sony PlayStation 4 Slim 1TB + 2 Controllers", 9500, "Electronics", "Cairo", GOOD, "Sherif Gamal"),
-    ("PlayStation 5 DualSense Controller (White)", 1900, "Electronics", "Giza", LIKE_NEW, "Ahmed Fawzy"),
-    ("Xbox One X 1TB + Game Pass", 10800, "Electronics", "Alexandria", GOOD, "Moaz Elshenawy"),
-    ("Nintendo Switch Lite (Turquoise)", 6400, "Electronics", "Sharqia", LIKE_NEW, "Habiba Tawfik"),
-    ("HP Pavilion 15 Laptop (Core i5, 8GB RAM, 512GB SSD)", 17500, "Electronics", "Cairo", GOOD, "Basma Hegazy"),
-    ("Lenovo ThinkPad T14 (Ryzen 5, 16GB RAM)", 21000, "Electronics", "Giza", LIKE_NEW, "Tarek Ghoneim"),
-    ("Asus ROG Strix G15 Gaming Laptop (RTX 3060)", 34500, "Electronics", "Alexandria", GOOD, "Yassin Kamel"),
-    ("MacBook Pro 14-inch M1 Pro 512GB", 52000, "Electronics", "Cairo", LIKE_NEW, "Laila Soliman"),
-    ("LG 50-inch 4K UHD Smart TV", 8800, "Electronics", "Dakahlia", GOOD, "Medhat Anis"),
-    ("JBL Charge 5 Bluetooth Speaker", 3100, "Electronics", "Luxor", LIKE_NEW, "Aya Sabry"),
-    ("Apple AirPods Pro 2nd Generation", 6200, "Electronics", "Cairo", LIKE_NEW, "Mona Zaher"),
-    ("Nikon D3500 DSLR Camera with 18-55mm Lens", 11500, "Electronics", "Faiyum", GOOD, "Osama Fekry"),
-    ("Samsung Galaxy Watch 5 44mm", 4900, "Electronics", "Sharqia", LIKE_NEW, "Dalia Ramzy"),
-    # ---- Fashion
-    ("Nike Air Force 1 White - Size 42", 2400, "Fashion", "Cairo", LIKE_NEW, "Hazem Ashour"),
-    ("Puma RS-X Sneakers Size 44", 1500, "Fashion", "Giza", GOOD, "Nesma Gad"),
-    ("Zara Wool Blend Coat Women Size M", 1250, "Fashion", "Alexandria", LIKE_NEW, "Rawan Hosny"),
-    ("Levi's 501 Original Jeans Size 32", 700, "Fashion", "Dakahlia", GOOD, "Anas Mahran"),
-    ("Ray-Ban Aviator Classic Sunglasses", 2300, "Fashion", "Luxor", LIKE_NEW, "Salah Eldin"),
-    ("Adidas Originals Hoodie Size L", 650, "Fashion", "Sharqia", FAIR, "Farida Magdy"),
-    # ---- Home & Furniture
-    ("IKEA KALLAX Shelf Unit 4x4", 2100, "Home & Furniture", "Cairo", LIKE_NEW, "Gehad Ismail"),
-    ("Toshiba Front Load Washing Machine 8kg", 9800, "Home & Furniture", "Giza", GOOD, "Atef Barakat"),
-    ("LG Double Door Refrigerator 450L", 15500, "Home & Furniture", "Alexandria", GOOD, "Safaa Morsy"),
-    ("Carrier Split Air Conditioner 1.5 HP", 12800, "Home & Furniture", "Cairo", LIKE_NEW, "Gamal Hegab"),
-    ("3-Door Wooden Wardrobe", 5200, "Home & Furniture", "Faiyum", GOOD, "Nahed Zayed"),
-    ("Persian Style Carpet 3x4 m", 1800, "Home & Furniture", "Luxor", GOOD, "Raafat Amin"),
-    ("IKEA MALM Dresser 6 Drawers", 2900, "Home & Furniture", "Giza", LIKE_NEW, "Hoda Kandil"),
-    # ---- Baby Items
-    ("Chicco Polly High Chair", 1900, "Baby Items", "Cairo", LIKE_NEW, "Amira Fouad"),
-    ("Fisher-Price Baby Swing & Rocker", 1400, "Baby Items", "Alexandria", GOOD, "Wessam Taha"),
-    ("Graco Travel System Stroller + Car Seat", 4800, "Baby Items", "Giza", GOOD, "Shaimaa Lotfy"),
-    ("Wooden Kids Toy Kitchen Set", 750, "Baby Items", "Dakahlia", FAIR, "Mahinour Said"),
-    ("Baby Monitor with Camera", 1300, "Baby Items", "Sharqia", LIKE_NEW, "Eslam Barakat"),
+# (title, price, category, subcategory, governorate, condition, seller)
+PRODUCT_TEMPLATES = {
+    "Electronics & Computers": [
+        ("Gaming Laptop", 24500), ("Business Laptop", 18000), ("Desktop Computer", 15000),
+        ("Mechanical Keyboard", 2200), ("Wireless Mouse", 650), ("27-inch Monitor", 4800),
+        ("Laser Printer", 3600), ("Noise-Cancelling Headphones", 5200), ("Bluetooth Speaker", 2800),
+        ("Studio Microphone", 1900), ("DSLR Camera", 11500), ("Mirrorless Camera", 16500),
+        ("Camera Lens", 7500), ("Camera Tripod", 1200), ("PlayStation 5 Console", 24000),
+        ("Xbox Series S Console", 11500), ("Nintendo Switch Console", 10500), ("Wireless Controller", 1900),
+        ("55-inch 4K Smart TV", 9500), ("Portable Projector", 6800), ("Streaming Receiver", 1800),
+        ("USB-C Multiport Hub", 900), ("Fast Charger", 550), ("Power Bank", 850),
+        ("Smart Watch", 4900), ("Smart Speaker", 2100), ("Fitness Tracker", 1600),
+        ("Laptop Cooling Pad", 700), ("External SSD 1TB", 3200), ("Computer Webcam", 1400),
+    ],
+    "Phones & Tablets": [
+        ("Samsung Galaxy Smartphone", 16500), ("Apple iPhone", 23500), ("Xiaomi Redmi Smartphone", 7400),
+        ("Oppo Reno Smartphone", 11200), ("Huawei Smartphone", 8900), ("Realme Smartphone", 5600),
+        ("Basic Nokia Phone", 900), ("Dual SIM Feature Phone", 650), ("Phone Protective Case", 300),
+        ("Tempered Glass Screen Protector", 180), ("Phone Holder", 350), ("Wireless Charging Stand", 900),
+        ("Fast Phone Charger", 550), ("Charging Cable", 250), ("Power Bank 20000mAh", 850),
+        ("Wireless Earbuds", 2200), ("Apple AirPods", 6200), ("Bluetooth Handsfree", 700),
+        ("Over-Ear Phone Headset", 1500), ("Phone Screen Replacement", 2500), ("Phone Battery", 900),
+        ("Apple iPad", 18000), ("Android Tablet", 5200), ("Drawing Tablet", 4800),
+        ("Tablet Keyboard", 1500), ("Advanced Smart Watch", 4900), ("Fitness Tracker Band", 1300),
+        ("Phone Camera Lens", 750), ("Smartphone Selfie Stick", 450), ("Car Phone Mount", 600),
+    ],
+    "Fashion & Accessories": [
+        ("Men's Casual Shirt", 650), ("Women's Blouse", 800), ("Men's Tailored Suit", 3500),
+        ("Women's Abaya", 2200), ("Women's Dress", 1800), ("Kids School Uniform", 950),
+        ("Nike Sneakers", 2400), ("Adidas Running Shoes", 1900), ("Leather Boots", 2800),
+        ("Sandals", 700), ("Leather Handbag", 1100), ("Travel Backpack", 1400),
+        ("Wallet", 450), ("Leather Belt", 550), ("Ray-Ban Sunglasses", 2300),
+        ("Casio Wrist Watch", 2200), ("Silver Jewelry Set", 1800), ("Gold Necklace", 4200),
+        ("Sports Tracksuit", 1200), ("Gym Shorts", 500), ("Running Activewear", 900),
+        ("Traditional Galabeya", 850), ("Embroidered Kaftan", 1600), ("Hijab Set", 600),
+        ("Winter Coat", 1250), ("Denim Jeans", 700), ("Hooded Sweatshirt", 650),
+        ("Cotton T-Shirt", 400), ("Baseball Cap", 350), ("Fashion Sunglasses", 600),
+    ],
+    "Home & Furniture": [
+        ("Three-Seat Sofa", 9000), ("Coffee Table", 2800), ("TV Unit", 4200), ("Bookshelf", 1800),
+        ("Queen Bed", 6200), ("Double Wardrobe", 5200), ("Wooden Dresser", 2900), ("Mattress", 3900),
+        ("Bedside Table", 1300), ("Dining Table Set", 6500), ("Dining Chair Set", 3400), ("Kitchen Buffet", 4600),
+        ("Electric Oven", 9800), ("Microwave Oven", 4200), ("Blender", 1450), ("Coffee Maker", 2200),
+        ("Cooking Pot Set", 1800), ("Front-Load Washing Machine", 9800), ("Double-Door Refrigerator", 15500),
+        ("Split Air Conditioner", 12800), ("Vacuum Cleaner", 3200), ("Persian Carpet", 1800),
+        ("Curtain Set", 900), ("Wall Art", 750), ("Floor Lamp", 1100), ("Chandelier", 2400),
+        ("LED Ceiling Light", 600), ("Storage Cabinet", 2100), ("Tool Organizer", 850), ("Kitchen Rack", 1300),
+    ],
+    "Baby & Kids": [
+        ("Baby Romper Set", 350), ("Infant Cotton Onesies", 500), ("Kids School Clothes", 950),
+        ("Toddler Winter Jacket", 800), ("Baby Cot", 3200), ("Changing Table", 2800),
+        ("Wooden Crib", 5200), ("Baby Stroller", 4800), ("Pram", 3900), ("Baby Car Seat", 1700),
+        ("Baby Carrier", 1400), ("Baby High Chair", 1900), ("Milk Feeding Bottle", 300),
+        ("Breast Pump", 2600), ("Baby Food Maker", 1800), ("Diaper Pack", 250),
+        ("Baby Monitor", 1300), ("Baby Hygiene Kit", 450), ("Baby Skincare Set", 550),
+        ("Educational Toy Set", 750), ("Soft Teddy Toy", 350), ("Wooden Play Kitchen", 750),
+        ("Baby Safety Gate", 950), ("Cabinet Safety Locks", 250), ("Baby Bicycle Helmet", 600),
+        ("Nursery Blanket", 500), ("Baby Bath Tub", 700), ("Nursery Storage Unit", 1800),
+        ("Kids Study Desk", 2200), ("Children's Books Set", 400),
+    ],
+    "Sports & Outdoors": [
+        ("Electric Treadmill", 18500), ("Adjustable Dumbbells", 2400), ("Weight Bench", 3200),
+        ("Resistance Bands Set", 450), ("Football", 650), ("Basketball", 750), ("Tennis Racket", 1400),
+        ("Football Goal Set", 3200), ("Mountain Bike", 8500), ("City Bicycle", 5200), ("Cycling Helmet", 900),
+        ("Camping Tent", 2400), ("Sleeping Bag", 850), ("Portable Camp Stove", 1100),
+        ("Hiking Backpack", 1600), ("Trekking Poles", 950), ("Binoculars", 2200),
+        ("Running Shoes", 1700), ("Sports Jersey", 600), ("Tracksuit", 1200),
+        ("Fitness Gloves", 350), ("Sports Bottle", 180), ("Football Gloves", 550),
+        ("Yoga Mat", 700), ("Punching Bag", 2600), ("Skipping Rope", 250),
+        ("Boxing Gloves", 1300), ("Swimming Goggles", 500), ("Outdoor Picnic Chair", 800),
+        ("Portable Cooler", 1400),
+    ],
+    "Vehicles & Automotive": [
+        ("Used Sedan", 280000), ("Used SUV", 550000), ("Used Hatchback", 210000),
+        ("Motorcycle", 65000), ("Motor Scooter", 38000), ("Car Seat Covers", 850),
+        ("Car Stereo", 2600), ("Dash Camera", 2200), ("Motorcycle Helmet", 1400),
+        ("Motorcycle Riding Jacket", 1800), ("Engine Oil", 600), ("Air Filter", 350),
+        ("Brake Pads", 1200), ("Car Tire", 3500), ("Alloy Wheel", 4500),
+        ("Car Jack", 1100), ("Diagnostic Scanner", 2800), ("Air Compressor", 1900),
+        ("Battery Charger", 1300), ("Car Battery", 3200), ("Windshield Wiper Set", 500),
+        ("LED Headlight Bulbs", 900), ("Roof Rack", 2600), ("Car Cover", 1100),
+        ("Motorcycle Exhaust", 3800), ("Motorcycle Tail Lights", 650), ("Fuel Pump", 1600),
+        ("Car Floor Mats", 700), ("Wheel Alignment Tools", 4500), ("Car Tool Kit", 1500),
+    ],
+    "Books, Hobbies & Other": [
+        ("English Novel", 250), ("Arabic Novel", 220), ("University Textbook", 600),
+        ("Educational Magazine", 150), ("Comic Collection", 450), ("English Dictionary", 350),
+        ("Online Course Materials", 500), ("Study Guide", 300), ("Acoustic Guitar", 2800),
+        ("Digital Piano", 9500), ("Electronic Keyboard", 3600), ("Drum Set", 4800),
+        ("Violin", 2200), ("Oil Paint Set", 650), ("Artist Brushes", 350),
+        ("Drawing Canvas", 400), ("Sketchbook", 180), ("Collectible Coin Set", 900),
+        ("Vintage Stamp Collection", 750), ("Antique Figurine", 1500), ("Notebook Set", 200),
+        ("Ballpoint Pen Set", 180), ("Office Paper Pack", 150), ("Chess Set", 700),
+        ("Board Game", 950), ("Jigsaw Puzzle", 450), ("Playing Card Set", 250),
+        ("Painting Hobby Kit", 800), ("Craft Supplies Box", 600), ("Collectible Trading Cards", 1200),
+    ],
+}
+
+GOVERNORATES = ["Cairo", "Giza", "Alexandria", "Dakahlia", "Sharqia", "Faiyum", "Luxor"]
+SELLERS = [
+    "Mariam Adel", "Yara Sherif", "Fady Nagy", "Maged Sobhy", "Asmaa Refaat",
+    "Ramy Farouk", "Doaa Mansour", "Ibrahim Saad", "Hala Wagdy", "Samer Lashin",
 ]
+SUBCATEGORIES = {
+    "Electronics & Computers": ("Computers & Laptops", "Computer Accessories", "Audio Equipment", "Cameras & Photography", "Gaming", "TVs & Entertainment", "Electronic Accessories", "Smart Devices"),
+    "Phones & Tablets": ("Smartphones", "Basic Phones", "Phone Accessories", "Charging Accessories", "Audio Accessories", "Mobile Components", "Tablets", "Wearables"),
+    "Fashion & Accessories": ("Men's Clothing", "Women's Clothing", "Children's Clothing", "Shoes", "Bags", "Fashion Accessories", "Sportswear", "Traditional Clothing"),
+    "Home & Furniture": ("Living Room Furniture", "Bedroom Furniture", "Dining Furniture", "Kitchen Appliances", "Home Appliances", "Home Decor", "Lighting", "Home Tools & Storage"),
+    "Baby & Kids": ("Baby Clothing", "Children's Clothing", "Baby Furniture", "Baby Transportation", "Feeding Products", "Baby Care", "Baby Toys", "Safety Products"),
+    "Sports & Outdoors": ("Fitness Equipment", "Sports Equipment", "Bicycles", "Camping Equipment", "Outdoor Equipment", "Sportswear", "Sports Accessories"),
+    "Vehicles & Automotive": ("Cars", "Motorcycles", "Car Accessories", "Motorcycle Accessories", "Spare Parts", "Tires & Wheels", "Automotive Equipment"),
+    "Books, Hobbies & Other": ("Books", "Educational Materials", "Musical Instruments", "Art Supplies", "Collectibles", "Stationery", "Board Games"),
+}
+
+
+def build_ads():
+    ads = []
+    for category, products in PRODUCT_TEMPLATES.items():
+        subcategories = SUBCATEGORIES[category]
+        for index, (title, price) in enumerate(products):
+            subcategory = subcategories[index % len(subcategories)]
+            condition = LIKE_NEW if index % 4 == 0 else GOOD if index % 4 < 3 else FAIR
+            ads.append((
+                title,
+                price,
+                category,
+                subcategory,
+                GOVERNORATES[index % len(GOVERNORATES)],
+                condition,
+                SELLERS[index % len(SELLERS)],
+            ))
+    return ads
+
+
+ADS = build_ads()
 
 # persona -> predicate(listing dict) deciding which ads that kind of shopper likes
 PERSONAS = {
-    "android": lambda l: (l["category"] == "Mobile Phones" and "iphone" not in l["t"]) or "galaxy watch" in l["t"],
+    "android": lambda l: (l["category"] == "Phones & Tablets" and "iphone" not in l["t"]) or "galaxy watch" in l["t"],
     "apple": lambda l: any(w in l["t"] for w in ("iphone", "macbook", "airpods")),
     "gamer": lambda l: any(w in l["t"] for w in ("playstation", "xbox", "nintendo", "controller", "rog", " tv", "jbl")),
-    "student": lambda l: any(w in l["t"] for w in ("laptop", "macbook", "thinkpad", "pavilion", "dell", "desk", "printer", "headphones")),
-    "fashion": lambda l: l["category"] == "Fashion" or "watch" in l["t"],
+    "student": lambda l: l["category"] in ("Electronics & Computers", "Books, Hobbies & Other") or any(w in l["t"] for w in ("laptop", "tablet", "desk", "printer", "headphones", "textbook")),
+    "fashion": lambda l: l["category"] == "Fashion & Accessories" or "watch" in l["t"],
     "home": lambda l: l["category"] == "Home & Furniture",
-    "parent": lambda l: l["category"] == "Baby Items" or any(w in l["t"] for w in ("dresser", "wardrobe", "washing")),
+    "parent": lambda l: l["category"] == "Baby & Kids" or any(w in l["t"] for w in ("dresser", "wardrobe", "washing")),
     "budget": lambda l: l["price"] < 3000,
 }
 SHOPPERS_PER_PERSONA = 12
 
 
 def image_url(title, category):
-    real = photo_url(title)  # a real photo if demo_images.py has one for this ad
+    real = photo_url(title, category)
     if real:
         return real
     bg, fg = COLORS[category]
@@ -104,21 +194,69 @@ def image_url(title, category):
 
 
 def add_ads(cur, rng):
+    seed_titles = [ad[0] for ad in ADS]
+    cur.execute(
+        """DELETE FROM listings duplicate
+           USING (
+             SELECT title, MIN(id) AS keep_id
+             FROM listings
+             WHERE is_seed=TRUE AND title = ANY(%s)
+             GROUP BY title
+             HAVING COUNT(*) > 1
+           ) kept
+           WHERE duplicate.is_seed=TRUE
+             AND duplicate.title=kept.title
+             AND duplicate.id<>kept.keep_id""",
+        (seed_titles,),
+    )
+    cur.execute(
+        """CREATE UNIQUE INDEX IF NOT EXISTS idx_listings_seed_title
+           ON listings(title) WHERE is_seed=TRUE"""
+    )
     cur.execute("SELECT title FROM listings")
     existing = {r["title"] for r in cur.fetchall()}
     added = 0
-    for title, price, category, gov, condition, seller in ADS:
+    for title, price, category, subcategory, gov, condition, seller in ADS:
+        keywords = normalize_keywords([title, subcategory])
+        image = image_url(title, category)
         if title in existing:
+            cur.execute(
+                """UPDATE listings
+                   SET category=%s, subcategory=%s, governorate=%s, condition=%s,
+                       keywords=%s, image=%s, seller=%s, is_seed=TRUE
+                   WHERE is_seed=TRUE AND title=%s""",
+                (category, subcategory, gov, condition, ", ".join(keywords),
+                 image, seller, title),
+            )
+            cur.execute("SELECT id FROM listings WHERE title=%s", (title,))
+            listing = cur.fetchone()
+            if listing:
+                cur.execute("DELETE FROM listing_keywords WHERE listing_id=%s", (listing["id"],))
+                for keyword in keywords:
+                    cur.execute(
+                        "INSERT INTO listing_keywords (listing_id, keyword) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                        (listing["id"], keyword),
+                    )
             continue
         posted = (datetime.now(timezone.utc) - timedelta(days=rng.randint(1, 30))).date()
         cur.execute(
-            """INSERT INTO listings (title, price, category, governorate, condition,
-                                     image, seller, date, views, is_seed)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE)""",
-            (title, price, category, gov, condition, image_url(title, category),
-             seller, posted, rng.randint(15, 320)),
+            """INSERT INTO listings (title, price, category, subcategory, governorate,
+                                     condition, keywords, image, seller, date, views, is_seed)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE)
+               ON CONFLICT DO NOTHING""",
+            (title, price, category, subcategory, gov, condition, ", ".join(keywords),
+             image_url(title, category), seller, posted, rng.randint(15, 320)),
         )
         added += 1
+
+    cur.execute("SELECT id, title, category FROM listings")
+    for listing in cur.fetchall():
+        title = str(listing["title"] or "")
+        category = str(listing["category"] or "Home & Furniture")
+        cur.execute(
+            "UPDATE listings SET image=%s WHERE id=%s",
+            (image_url(title, category), listing["id"]),
+        )
     return added
 
 

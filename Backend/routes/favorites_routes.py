@@ -53,6 +53,13 @@ def set_favorite():
         )
         if not saved:
             return error("Listing not found", 404)
+        execute(
+            """INSERT INTO recommendation_events
+               (visitor_id,recommended_listing_id,source_listing_id,event_type,success_weight)
+               VALUES (%s,%s,NULL,'favorite',2)""",
+            (visitor, listing_id),
+        )
+        recommender.adjust_dynamic_weights("favorite", "content")
     else:
         execute(
             "DELETE FROM favorites WHERE visitor_id = %s AND listing_id = %s",

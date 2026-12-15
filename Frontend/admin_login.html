@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAHL Admin Login</title>
+    <link rel="stylesheet" href="/sahl_custom_styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="/tailwind.css">
+</head>
+<body class="min-h-screen bg-slate-100 flex items-center justify-center px-4">
+    <main class="w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-xl p-8">
+        <div class="text-center mb-7">
+            <div class="w-12 h-12 mx-auto rounded-xl bg-sahl-600 text-black font-black text-2xl flex items-center justify-center">س</div>
+            <h1 class="text-2xl font-extrabold text-slate-900 mt-4">Administrator Login</h1>
+            <p class="text-xs text-black mt-1">Separate access for SAHL Marketplace administration</p>
+        </div>
+        <form id="admin-login-form" class="space-y-4">
+            <div>
+                <label for="admin-username" class="block text-xs font-bold text-black mb-1">Username or Email</label>
+                <input id="admin-username" name="username" autocomplete="username" required
+                    class="w-full text-sm text-black p-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
+            </div>
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label for="admin-password" class="block text-xs font-bold text-black">Password</label>
+                    <button type="button" onclick="copyAdminPassword()" id="copy-admin-password"
+                        class="text-xs font-bold text-sahl-700 hover:text-sahl-800">Copy Password</button>
+                </div>
+                <input id="admin-password" name="password" type="password" autocomplete="current-password" required
+                    class="w-full text-sm text-black p-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sahl-600">
+                <p id="copy-admin-password-status" class="hidden text-[11px] text-emerald-700 mt-1"></p>
+            </div>
+            <p id="admin-login-error" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+            <button type="submit" id="admin-login-button"
+                class="w-full bg-sahl-600 hover:bg-sahl-700 text-black font-bold py-3 rounded-xl shadow-md">Login</button>
+        </form>
+    </main>
+    <script src="/admin_login.js"></script>
+</body>
+</html>

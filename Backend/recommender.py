@@ -5,8 +5,8 @@ How a candidate listing is scored against a source listing
     Hybrid = (1 - a) * Content + a * Collaborative          (all scores 0-100)
     a      = CF_MAX_SHARE * min(1, shared_visitors / CF_MIN_SHARED)
 
-* Content        - how alike the two listings are (category, product type, brand,
-                   title keywords, price, governorate, condition). Weights add up to 100.
+* Content        - how alike the two listings are (category, brand, and keywords).
+                   Category 50, brand 30, keyword similarity 20.
 * Collaborative  - cosine similarity of "who looked at / saved what"
                    (a view counts 1, a favorite counts 3), scaled so the best
                    candidate for this source gets 100.
@@ -24,26 +24,22 @@ import re
 import time
 from collections import defaultdict
 
-from database import fetch_all, get_cursor
+from database import execute, fetch_all, fetch_one, get_cursor
 from queries import LISTING_COLUMNS
 
 # ----------------------------------------------------------------------------
 # SETTINGS (tune these while testing)
 # ----------------------------------------------------------------------------
-# Content weights - must add up to 100.
-W_CATEGORY = 30
-W_TYPE = 15             # console / laptop / headphones ... (see PRODUCT_TYPES)
-W_BRAND = 15
-W_KEYWORDS = 10
-W_PRICE = 15
-W_GOVERNORATE = 10
-W_CONDITION = 5
+# Content weights - exactly 100.
+W_CATEGORY = 50
+W_BRAND = 30
+W_KEYWORDS = 20
 
-VIEW_WEIGHT = 1.0       # one view
-FAVORITE_WEIGHT = 3.0   # one favorite (a much stronger signal)
+VIEW_WEIGHT = 1.0
+FAVORITE_WEIGHT = 2.0
+PURCHASE_WEIGHT = 3.0
 
-CF_MAX_SHARE = 0.4      # Normal Mode: 60% content / 40% collaborative
-CF_MIN_SHARED = 3       # visitors who looked at both listings = full confidence
+CF_MIN_SHARED = 2
                         # (raise it, e.g. to 5-10, once the site has real traffic)
 
 SIMILAR_LIMIT = 4       # "Similar Products"
@@ -137,19 +133,23 @@ def condition_bucket(condition):
 def _prepare(row):
     """Pre-compute the features used by the content score."""
     tokens = _TOKEN_RE.findall(str(row["title"]).lower())
+    keyword_tokens = _TOKEN_RE.findall(str(row.get("keywords") or "").lower())
+    attrs = dict(row.get("attributes") or {})
+    brand = attrs.get("Brand") or attrs.get("brand")
     return {
         "id": row["id"],
         "title": row["title"],
         "category": row["category"],
+        "subcategory": row.get("subcategory") or "",
+        "attributes": attrs,
         "gov": row["governorate"],
         "cond": condition_bucket(row["condition"]),
         "price": float(row["price"]),
-        "brand": next((TOKEN_TO_BRAND[t] for t in tokens if t in TOKEN_TO_BRAND), None),
-        "type": next((name for name, words in PRODUCT_TYPES if words & set(tokens)), None),
+        "brand": str(brand).strip().lower() if brand else next((TOKEN_TO_BRAND[t] for t in tokens if t in TOKEN_TO_BRAND), None),
         "keywords": {
             t for t in tokens
             if len(t) > 1 and t not in STOPWORDS and t not in TOKEN_TO_BRAND
-        },
+        } | {t for t in keyword_tokens if len(t) > 1 and t not in STOPWORDS},
     }
 
 
@@ -160,20 +160,11 @@ def content_score(a, b):
     score = 0.0
     if a["category"] == b["category"]:
         score += W_CATEGORY
-    if a["type"] and a["type"] == b["type"]:
-        score += W_TYPE
     if a["brand"] and a["brand"] == b["brand"]:
         score += W_BRAND
     union = a["keywords"] | b["keywords"]
     if union:
         score += W_KEYWORDS * len(a["keywords"] & b["keywords"]) / len(union)
-    top = max(a["price"], b["price"])
-    if top > 0:
-        score += W_PRICE * min(a["price"], b["price"]) / top
-    if a["gov"] == b["gov"]:
-        score += W_GOVERNORATE
-    if a["cond"] == b["cond"]:
-        score += W_CONDITION
     return score
 
 
@@ -191,15 +182,15 @@ def _snapshot():
 
     weights = defaultdict(dict)  # listing id -> {visitor id: weight}
     with get_cursor() as cur:  # one connection for all three queries
-        cur.execute(f"SELECT {LISTING_COLUMNS} FROM listings ORDER BY id")
+        cur.execute(f"SELECT {LISTING_COLUMNS} FROM listings WHERE status='Active' ORDER BY id")
         rows = cur.fetchall()
         cur.execute("SELECT visitor_id, listing_id, weight FROM listing_views")
-        for r in cur.fetchall():  # weight: view 1, buy_intent 2, purchase 4
+        for r in cur.fetchall():  # view 1, favorite 2, purchase 3
             weights[r["listing_id"]][r["visitor_id"]] = float(r["weight"] or VIEW_WEIGHT)
         cur.execute("SELECT visitor_id, listing_id FROM favorites")
         for r in cur.fetchall():  # a favorite adds to the view weight
             row = weights[r["listing_id"]]
-            row[r["visitor_id"]] = row.get(r["visitor_id"], 0.0) + FAVORITE_WEIGHT
+            row[r["visitor_id"]] = max(row.get(r["visitor_id"], 0.0), FAVORITE_WEIGHT)
 
     listings = []
     for r in rows:
@@ -217,6 +208,42 @@ def _snapshot():
 
 def clear_cache():
     _cache["data"] = None
+
+
+def snapshot_public():
+    return _snapshot()
+
+
+def dynamic_weights():
+    row = fetch_one(
+        "SELECT content_weight, collaborative_weight FROM recommendation_weights WHERE id=1"
+    )
+    if not row:
+        execute(
+            "INSERT INTO recommendation_weights (id,content_weight,collaborative_weight) "
+            "VALUES (1,50,50) ON CONFLICT (id) DO NOTHING"
+        )
+        return 50, 50
+    return int(row["content_weight"]), int(row["collaborative_weight"])
+
+
+def adjust_dynamic_weights(success_type, favored_side):
+    """Move 5 percentage points toward the scoring side that produced success."""
+    content, collaborative = dynamic_weights()
+    # The limits are adjusted in 5 percentage-point increments.
+    steps = 1
+    if favored_side == "content":
+        content = min(70, content + 5 * steps)
+        collaborative = 100 - content
+    else:
+        collaborative = min(70, collaborative + 5 * steps)
+        content = 100 - collaborative
+    execute(
+        """UPDATE recommendation_weights
+           SET content_weight=%s, collaborative_weight=%s, updated_at=now()
+           WHERE id=1""",
+        (content, collaborative),
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -242,6 +269,7 @@ def hybrid_scores(source, listings, interactions):
     peak = max(cosine.values(), default=0.0)
 
     result = {}
+    content_weight, collaborative_weight = dynamic_weights()
     for cand in listings:
         cid = cand["id"]
         if cid == source["id"]:
@@ -249,18 +277,20 @@ def hybrid_scores(source, listings, interactions):
         content = content_score(source, cand)
         n = shared[cid]
         collab = 100.0 * cosine.get(cid, 0.0) / peak if peak > 0 else 0.0
-        alpha = CF_MAX_SHARE * min(1.0, n / CF_MIN_SHARED)
         if n == 0:
             mode = "cold-start"
-        elif alpha >= CF_MAX_SHARE:
-            mode = "normal"
+            score = content
         else:
             mode = "blended"
+            available = min(1.0, n / CF_MIN_SHARED)
+            effective_collaborative = (collaborative_weight / 100.0) * available
+            effective_content = 1.0 - effective_collaborative
+            score = effective_content * content + effective_collaborative * collab
         result[cid] = {
-            "score": (1 - alpha) * content + alpha * collab,
+            "score": score,
             "content": content,
             "collaborative": collab,
-            "alpha": alpha,
+            "alpha": 0.0 if n == 0 else effective_collaborative,
             "shared_visitors": n,
             "mode": mode,
         }

@@ -1,7 +1,8 @@
 """Create the tables and add the stations + sample parcels (safe to re-run)."""
 import os
-
 from database import get_connection
+from category_system import CATEGORY_SYSTEM, normalize_keywords
+from werkzeug.security import generate_password_hash
 
 STATIONS = [
     ("st-nasr", "Nasr City Central Station Hub", "Cairo", "45 Abbas El Akkad St, Ground Floor", "Operational", 1),
@@ -41,6 +42,95 @@ def main():
     try:
         with conn.cursor() as cur:
             cur.execute(sql)
+            cur.execute(
+                """UPDATE users SET role='admin' WHERE lower(email)=lower(%s)""",
+                ("Adminmail@gmail.com",),
+            )
+            cur.execute(
+                """UPDATE users SET role='seller'
+                   WHERE email IN (SELECT DISTINCT seller_email FROM listings WHERE seller_email IS NOT NULL)"""
+            )
+            cur.execute(
+                """INSERT INTO subscription_plans (name, price, duration_days, is_active) VALUES
+                   ('Free',0,30,TRUE),
+                   ('Basic',99,60,TRUE),
+                   ('Premium',199,90,TRUE),
+                   ('Business',399,180,TRUE)
+                   ON CONFLICT (name) DO NOTHING"""
+            )
+            cur.execute(
+                """INSERT INTO admin_users (username, password_hash, role)
+                   VALUES (%s,%s,'admin')
+                   ON CONFLICT (username) DO NOTHING""",
+                ("admin", generate_password_hash("Admin@123")),
+            )
+            cur.execute(
+                """INSERT INTO admin_users (username, password_hash, role)
+                   SELECT email, password_hash, 'admin'
+                   FROM users
+                   WHERE lower(email) = lower(%s)
+                   ON CONFLICT (username) DO UPDATE
+                   SET password_hash = EXCLUDED.password_hash,
+                       role = 'admin'""",
+                ("Adminmail@gmail.com",),
+            )
+            cur.execute("SELECT email FROM users")
+            for user in cur.fetchall():
+                cur.execute(
+                    """INSERT INTO seller_subscriptions (user_email, plan_name, started_at, expires_at)
+                       VALUES (%s,'Free',CURRENT_DATE,CURRENT_DATE + 30)
+                       ON CONFLICT (user_email) DO NOTHING""",
+                    (user["email"],),
+                )
+            for pos, (name, definition) in enumerate(CATEGORY_SYSTEM.items(), start=1):
+                cur.execute(
+                    """INSERT INTO categories (name, icon, sort_order)
+                       VALUES (%s,%s,%s)
+                       ON CONFLICT (name) DO UPDATE SET icon=EXCLUDED.icon, sort_order=EXCLUDED.sort_order
+                       RETURNING id""",
+                    (name, definition["icon"], pos),
+                )
+                category_id = cur.fetchone()["id"]
+                for sub_pos, (sub_name, suggested) in enumerate(definition["subcategories"].items(), start=1):
+                    cur.execute(
+                        """INSERT INTO subcategories (category_id, name, sort_order)
+                           VALUES (%s,%s,%s)
+                           ON CONFLICT (category_id, name) DO UPDATE SET sort_order=EXCLUDED.sort_order
+                           RETURNING id""",
+                        (category_id, sub_name, sub_pos),
+                    )
+                    subcategory_id = cur.fetchone()["id"]
+                    for keyword in normalize_keywords(suggested):
+                        cur.execute(
+                            """INSERT INTO category_keywords (category_id, subcategory_id, keyword)
+                               VALUES (%s,%s,%s) ON CONFLICT DO NOTHING""",
+                            (category_id, subcategory_id, keyword),
+                        )
+                for keyword in normalize_keywords(definition["keywords"]):
+                    cur.execute(
+                        """INSERT INTO category_keywords (category_id, subcategory_id, keyword)
+                           VALUES (%s,NULL,%s) ON CONFLICT DO NOTHING""",
+                        (category_id, keyword),
+                    )
+
+            cur.execute(
+                """UPDATE listings SET category = CASE category
+                   WHEN 'Electronics' THEN 'Electronics & Computers'
+                   WHEN 'Mobile Phones' THEN 'Phones & Tablets'
+                   WHEN 'Fashion' THEN 'Fashion & Accessories'
+                   WHEN 'Home & Furniture' THEN 'Home & Furniture'
+                   WHEN 'Baby Items' THEN 'Baby & Kids'
+                   ELSE category END
+                   WHERE category IN ('Electronics','Mobile Phones','Fashion','Home & Furniture','Baby Items')"""
+            )
+            cur.execute("SELECT id, keywords FROM listings")
+            for listing in cur.fetchall():
+                cur.execute("DELETE FROM listing_keywords WHERE listing_id = %s", (listing["id"],))
+                for keyword in normalize_keywords(str(listing["keywords"] or "").split(",")):
+                    cur.execute(
+                        "INSERT INTO listing_keywords (listing_id, keyword) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                        (listing["id"], keyword),
+                    )
             for s in STATIONS:
                 cur.execute(
                     """INSERT INTO stations (id, name, governorate, address, status, sort_order)
@@ -57,6 +147,8 @@ def main():
         conn.commit()
     finally:
         conn.close()
+    from seed_demo import main as seed_demo
+    seed_demo()
     print("Database ready.")
 
 

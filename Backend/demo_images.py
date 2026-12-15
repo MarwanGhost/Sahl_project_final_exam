@@ -22,6 +22,17 @@ WATCH = "1523275335684-37898b6baf30"       # wrist watch
 SNEAKERS = "1584735935682-2f2b69dff9d2"    # sneakers
 STROLLER = "1591154669695-5f2a8d20c089"    # baby stroller
 
+CATEGORY_PHOTOS = {
+    "Electronics & Computers": [LAPTOP, MACBOOK, PLAYSTATION, DSLR],
+    "Phones & Tablets": [IPHONE_1, IPHONE_2, SAMSUNG_1, SAMSUNG_2, ANDROID_1, ANDROID_2, ANDROID_3],
+    "Fashion & Accessories": [SNEAKERS, WATCH],
+    "Home & Furniture": ["1555041469-a586c61ea9bc", "1617806118233-18e1de247200"],
+    "Baby & Kids": [STROLLER],
+    "Sports & Outdoors": ["1460353581641-37baddab0fa2", "1530137073520-4ea6e3c5b6a7"],
+    "Vehicles & Automotive": ["1494976388531-d1058494cdd8", "1558981806-ec527fa84c39"],
+    "Books, Hobbies & Other": ["1495446815901-a7297e633e8d", "1513364776144-60967b0f800f"],
+}
+
 PHOTO_BY_TITLE = {
     # ---- ads that came with the project
     "Samsung Galaxy S22 Ultra 256GB": SAMSUNG_1,
@@ -57,11 +68,15 @@ PHOTO_BY_TITLE = {
 }
 
 
-def photo_url(title):
-    """Image address for an ad title, or None if there is no photo for it."""
+def photo_url(title, category=None):
+    """Return a real photo address for an ad, with a category fallback."""
+    lock = sum((index + 1) * ord(char) for index, char in enumerate(title)) % 100000
     value = PHOTO_BY_TITLE.get(title)
+    if value is None and category:
+        seed = str(lock) + "-" + "".join(ch.lower() if ch.isalnum() else "-" for ch in title)
+        return f"https://picsum.photos/seed/{seed[:80]}/500/375"
     if value is None:
         return None
     if value.startswith("http"):
         return value
-    return f"https://images.unsplash.com/photo-{value}?w=500&auto=format&fit=crop&q=60"
+    return f"https://images.unsplash.com/photo-{value}?w=500&auto=format&fit=crop&q=60&sahl={lock}"
