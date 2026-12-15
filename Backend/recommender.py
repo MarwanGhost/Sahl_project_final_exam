@@ -233,10 +233,10 @@ def adjust_dynamic_weights(success_type, favored_side):
     # The limits are adjusted in 5 percentage-point increments.
     steps = 1
     if favored_side == "content":
-        content = min(70, content + 5 * steps)
+        content = min(100, content + 5 * steps)
         collaborative = 100 - content
     else:
-        collaborative = min(70, collaborative + 5 * steps)
+        collaborative = min(100, collaborative + 5 * steps)
         content = 100 - collaborative
     execute(
         """UPDATE recommendation_weights
