@@ -196,7 +196,7 @@ def hybrid_scores(source, listings, interactions):
         n = shared[cid]
         cf_score = (100.0 * cosine.get(cid, 0.0) / peak) if peak > 0 else 0.0
 
-                if n == 0:
+        if n == 0:
             alpha = 0.5
             score = 0.5 * c_score + 0.5 * cf_score
         else:
