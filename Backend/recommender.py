@@ -51,6 +51,11 @@ BEST_SHARE = 0.5        # recommendations: 50% closest interest + 50% average
 CACHE_SECONDS = 20      # listings + everybody's activity are reused for this long
                         # (a visitor's OWN history is never cached, so it is always fresh)
 
+# Dynamic weight adjustment settings
+WEIGHT_CAP = 100
+WEIGHT_STEPS = {"view": 1, "favorite": 2, "purchase": 5}
+
+
 # ----------------------------------------------------------------------------
 # Text helpers
 # ----------------------------------------------------------------------------
@@ -226,23 +231,18 @@ def dynamic_weights():
         return 50, 50
     return int(row["content_weight"]), int(row["collaborative_weight"])
 
-
 def adjust_dynamic_weights(success_type, favored_side):
-    """Move 5 percentage points toward the scoring side that produced success."""
-    content, collaborative = dynamic_weights()
-    # The limits are adjusted in 5 percentage-point increments.
-    steps = 1
+    content, _ = dynamic_weights()
+    step = WEIGHT_STEPS.get(str(success_type).lower(), 1)
+
     if favored_side == "content":
-        content = min(100, content + 5 * steps)
-        collaborative = 100 - content
+        content = min(WEIGHT_CAP, content + step)
     else:
-        collaborative = min(100, collaborative + 5 * steps)
-        content = 100 - collaborative
+        content = max(100 - WEIGHT_CAP, content - step)
+
     execute(
-        """UPDATE recommendation_weights
-           SET content_weight=%s, collaborative_weight=%s, updated_at=now()
-           WHERE id=1""",
-        (content, collaborative),
+        "UPDATE recommendation_weights SET content_weight=%s, collaborative_weight=%s, updated_at=now() WHERE id=1",
+        (content, 100 - content),
     )
 
 
