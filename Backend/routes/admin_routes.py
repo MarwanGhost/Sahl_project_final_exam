@@ -362,7 +362,7 @@ def admin_user_recommendations(email):
             source_item = snap["by_id"].get(source["id"])
             candidate = snap["by_id"].get(cid)
             if source_item and candidate:
-                breakdown = recommender.hybrid_scores(source_item, [candidate], snap["interactions"]).get(cid)
+                breakdown = recommender.hybrid_scores(source_item, snap["listings"], snap["interactions"]).get(cid)
                 if breakdown:
                     content = max(content, breakdown["content"])
                     collaborative = max(collaborative, breakdown["collaborative"])

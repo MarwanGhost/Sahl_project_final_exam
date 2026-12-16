@@ -27,6 +27,10 @@ CACHE_SECONDS = 20
 WEIGHT_CAP = 100
 WEIGHT_STEPS = {"view": 1, "favorite": 2, "purchase": 5}
 
+RECENCY_DECAY = 1.0  # No time decay (pure interaction weighting)
+
+def snapshot_public():
+    return _snapshot()
 # ============================================================================
 # FEATURE EXTRACTION & CONTENT SCORE
 # ============================================================================

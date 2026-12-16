@@ -82,7 +82,8 @@ def record_recommendation_event():
         candidate = snap["by_id"].get(recommended_id)
         if source and candidate:
             content = recommender.content_score(source, candidate)
-            scores = recommender.hybrid_scores(source, [candidate], snap["interactions"])
+            scores = recommender.hybrid_scores(source, snap["listings"], snap["interactions"])
+
             collaborative = scores.get(recommended_id, {}).get("collaborative", 0)
             favored_side = "collaborative" if collaborative >= content else "content"
     recommender.adjust_dynamic_weights(event_type, favored_side)
