@@ -150,8 +150,6 @@ def similar_users(user_id, matrix):
 
 
 def cf_scores(similar, matrix, candidate_ids):
-    """CF score of each candidate = Sum(user similarity x interaction weight) / Sum(user similarity),
-    counting only the similar users who interacted with that candidate."""
     scores = {}
     for pid in candidate_ids:
         top = 0.0
@@ -163,7 +161,6 @@ def cf_scores(similar, matrix, candidate_ids):
                 bottom += similarity
         scores[pid] = top / bottom if bottom else 0.0
     return scores
-
 
 # ============================================================================
 # 4. NORMALISATION, MODE AND HYBRID SCORE
@@ -216,7 +213,11 @@ def rank_products(user_id, matrix, listings, stored_weights):
         # Only the hybrid path normalises: CB and CF must be on the same 0-100 scale before mixing.
         cb_norm, cf_norm = normalize(cb_raw), normalize(cf_raw)
         # Hybrid Score = (CB weight x CB score) + (CF weight x CF score)   (weights are percents)
+
+
         final = {pid: (cb_w * cb_norm[pid] + cf_w * cf_norm[pid]) / 100 for pid in candidates}
+
+
     elif mode == "content-based":
         cb_norm, cf_norm = cb_raw, missing      # CB is already 0-100, so show the real similarity
         final = dict(cb_raw)
@@ -226,6 +227,27 @@ def rank_products(user_id, matrix, listings, stored_weights):
         final = dict(cf_norm)
     else:                                       # cold start: nothing personalised to score
         cb_norm, cf_norm, final = missing, missing, {}
+    print("\n===== RECOMMENDATION DEBUG =====")
+    print("User:", user_id)
+    print("Mode:", mode)
+    print("Stored weights:", stored_weights)
+    print("Weights used:", cb_w, cf_w)
+    print("Similar users:", len(similar))
+
+    for pid in candidates:
+        print(
+            "Product:", pid,
+            "| CB raw:", cb_raw.get(pid),
+            "| CF raw:", cf_raw.get(pid),
+            "| CB displayed:", cb_norm.get(pid),
+            "| CF displayed:", cf_norm.get(pid),
+            "| Final:", final.get(pid)
+        )
+
+    print("================================\n")
+
+
+
     return {"mode": mode, "cb_weight": cb_w, "cf_weight": cf_w, "cb_ok": cb_ok, "cf_ok": cf_ok,
             "cb": cb_norm, "cf": cf_norm, "hybrid": final, "history": history,
             "similar_users": len(similar), "candidates": candidates}
@@ -381,7 +403,11 @@ def recommendation_details(user_id, limit=None, create_weights=True):
     data = load_data()
     result = rank_products(user_id, data["matrix"], data["listings"], get_user_weights(user_id))
     if result["mode"] == "cold-start":
-        items = popular_or_recent(data, set(result["history"]), limit)
+    items = (
+        popular_or_recent(data, set(result["history"]), limit)
+        if create_weights
+        else []
+    )
     else:
         order = sorted(result["hybrid"], key=lambda pid: (-result["hybrid"][pid], pid))[:limit]
         items = []
