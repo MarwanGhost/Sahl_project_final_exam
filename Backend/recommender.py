@@ -149,17 +149,34 @@ def similar_users(user_id, matrix):
     return found
 
 
+
 def cf_scores(similar, matrix, candidate_ids):
+    """
+    User-based CF score (0-3).
+
+    Considers both:
+    - How strongly similar users interacted with a product.
+    - How many similar users interacted with it.
+
+    Users who did not interact with a candidate contribute zero.
+    The denominator includes ALL similar users.
+    """
+    total_similarity = sum(similar.values())
+
+    if total_similarity == 0:
+        return {pid: 0.0 for pid in candidate_ids}
+
     scores = {}
+
     for pid in candidate_ids:
-        top = 0.0
-        bottom = 0.0
+        weighted_score = 0.0
+
         for other, similarity in similar.items():
-            weight = matrix[other].get(pid)
-            if weight:
-                top += similarity * weight
-                bottom += similarity
-        scores[pid] = top / bottom if bottom else 0.0
+            weight = matrix[other].get(pid, 0.0)
+            weighted_score += similarity * weight
+
+        scores[pid] = weighted_score / total_similarity
+
     return scores
 
 # ============================================================================
