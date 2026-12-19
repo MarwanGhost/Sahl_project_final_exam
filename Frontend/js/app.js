@@ -32,9 +32,32 @@ function esc(v) {
 }
 
 // Map backend field names onto the ones the UI renders
+// Ads without a photo have a placehold.co picture with the title drawn inside it. That service
+// cannot render Arabic (boxes) and scrambles mixed text, so draw a text-free placeholder instead.
+const PLACEHOLDER_COLORS = {
+    'Electronics & Computers': ['#ccfbf1', '#0f766e'],
+    'Phones & Tablets': ['#e0f2fe', '#0369a1'],
+    'Fashion & Accessories': ['#ffe4e6', '#be123c'],
+    'Home & Furniture': ['#fef3c7', '#b45309'],
+    'Baby & Kids': ['#e0e7ff', '#4338ca'],
+    'Sports & Outdoors': ['#dcfce7', '#166534'],
+    'Vehicles & Automotive': ['#fee2e2', '#991b1b'],
+    'Books, Hobbies & Other': ['#f3e8ff', '#7e22ce'],
+};
+
+function placeholderImage(category) {
+    const [bg, fg] = PLACEHOLDER_COLORS[category] || ['#f1f5f9', '#475569'];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">` +
+        `<rect width="400" height="300" fill="${bg}"/>` +
+        `<g fill="${fg}" opacity="0.4"><rect x="150" y="105" width="100" height="80" rx="10" fill="none" stroke="${fg}" stroke-width="8"/>` +
+        `<circle cx="180" cy="135" r="10"/><path d="M158 178l30-28 20 18 14-12 28 22z"/></g></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 function normalizeListing(l) {
     const gov = l.gov || l.governorate || 'Cairo';
-    return { ...l, gov, station: l.station || `${gov} Station Drop-Off`, views: l.views || 1, price: Number(l.price) || 0 };
+    const image = String(l.image || '').includes('placehold.co') ? placeholderImage(l.category) : l.image;
+    return { ...l, image, gov, station: l.station || `${gov} Station Drop-Off`, views: l.views || 1, price: Number(l.price) || 0 };
 }
 
 function normalizeStation(s) {
