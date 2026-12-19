@@ -1,0 +1,106 @@
+From 6e15addf1c2454443eb6a5e9e801fc8250ab047b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 16 Dec 2026 21:21:46 +0000
+Subject: [PATCH] Stop random product photos; show a labelled placeholder when
+ no matching photo exists
+
+---
+ Backend/demo_images.py   | 12 +++++-------
+ Backend/seed_demo.py     |  2 +-
+ Backend/update_images.py | 21 +++++++++++----------
+ 3 files changed, 17 insertions(+), 18 deletions(-)
+
+diff --git a/Backend/demo_images.py b/Backend/demo_images.py
+index 10831c7..993f1fe 100644
+--- a/Backend/demo_images.py
++++ b/Backend/demo_images.py
+@@ -4,7 +4,7 @@ Photo ids are the long number after "photo-" in an images.unsplash.com address.
+ To use your own picture for an ad, add its title and any image address below:
+     "My ad title": "https://example.com/my-photo.jpg",
+ These are stock photos of the same KIND of product (a phone, a laptop, sneakers...),
+-not the exact model. Ads that are not listed keep their labelled placeholder.
++not the exact model. Ads that are not listed show a labelled placeholder with the product name.
+ """
+ 
+ SAMSUNG_1 = "1581287053822-fd7bf4f4bfec"   # black Samsung Galaxy phone
+@@ -68,15 +68,13 @@ PHOTO_BY_TITLE = {
+ }
+ 
+ 
+-def photo_url(title, category=None):
+-    """Return a real photo address for an ad, with a category fallback."""
+-    lock = sum((index + 1) * ord(char) for index, char in enumerate(title)) % 100000
++def photo_url(title):
++    """Photo address for an ad, or None when no matching photo is listed for that title.
++    (No random fallback: a wrong picture is worse than a labelled placeholder.)"""
+     value = PHOTO_BY_TITLE.get(title)
+-    if value is None and category:
+-        seed = str(lock) + "-" + "".join(ch.lower() if ch.isalnum() else "-" for ch in title)
+-        return f"https://picsum.photos/seed/{seed[:80]}/500/375"
+     if value is None:
+         return None
+     if value.startswith("http"):
+         return value
++    lock = sum((index + 1) * ord(char) for index, char in enumerate(title)) % 100000
+     return f"https://images.unsplash.com/photo-{value}?w=500&auto=format&fit=crop&q=60&sahl={lock}"
+diff --git a/Backend/seed_demo.py b/Backend/seed_demo.py
+index f4acc72..6195ea2 100644
+--- a/Backend/seed_demo.py
++++ b/Backend/seed_demo.py
+@@ -186,7 +186,7 @@ SHOPPERS_PER_PERSONA = 12
+ 
+ 
+ def image_url(title, category):
+-    real = photo_url(title, category)
++    real = photo_url(title)
+     if real:
+         return real
+     bg, fg = COLORS[category]
+diff --git a/Backend/update_images.py b/Backend/update_images.py
+index 4560424..8b5753a 100644
+--- a/Backend/update_images.py
++++ b/Backend/update_images.py
+@@ -2,14 +2,18 @@
+ 
+     python update_images.py
+ 
+-Only placehold.co and loremflickr.com pictures are changed, so photos from anywhere
+-else are never touched. Ads with no photo in demo_images.py get a labelled placeholder.
+-Safe to run again.
++Ads with a photo listed in demo_images.py get that photo. Ads whose picture is a random
++or broken stock link (picsum.photos, loremflickr.com) get a clean placeholder showing the
++product name instead, so a picture never shows the wrong product. Photos from anywhere
++else (for example ones users uploaded) are never touched. Safe to run again.
+ """
+ from urllib.parse import quote_plus
+ 
+ from database import get_connection
+ from demo_images import photo_url
++from seed_demo import COLORS   # placeholder colours per category
++
++BAD_LINKS = "(image LIKE 'https://placehold.co/%%' OR image LIKE '%%://picsum.photos/%%' OR image LIKE '%%://loremflickr.com/%%')"
+ 
+ 
+ def main():
+@@ -17,15 +21,12 @@ def main():
+     changed = 0
+     try:
+         with conn.cursor() as cur:
+-            cur.execute(
+-                """SELECT id, title, image FROM listings
+-                   WHERE image LIKE 'https://placehold.co/%%'
+-                      OR image LIKE '%%://loremflickr.com/%%'"""
+-            )
++            cur.execute(f"SELECT id, title, category, image FROM listings WHERE {BAD_LINKS}")
+             for row in cur.fetchall():
+                 new = photo_url(row["title"])
+-                if not new and "loremflickr.com" in row["image"]:
+-                    new = f"https://placehold.co/500x375.png?text={quote_plus(row['title'][:40])}"
++                if not new and "placehold.co" not in row["image"]:
++                    bg, fg = COLORS.get(row["category"], ("f1f5f9", "0f172a"))
++                    new = f"https://placehold.co/500x375/{bg}/{fg}.png?text={quote_plus(row['title'][:40])}"
+                 if new and new != row["image"]:
+                     cur.execute("UPDATE listings SET image = %s WHERE id = %s", (new, row["id"]))
+                     changed += cur.rowcount
+-- 
+2.43.0
