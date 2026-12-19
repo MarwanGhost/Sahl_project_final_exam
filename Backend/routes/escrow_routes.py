@@ -66,19 +66,6 @@ def create_order():
         (order["id"], buyer["email"], payment_method, total),
     )
     visitor = "u_" + hashlib.sha256(buyer["email"].encode()).hexdigest()[:32]
-    execute(
-        """INSERT INTO listing_views (visitor_id, listing_id, weight)
-           VALUES (%s,%s,3)
-           ON CONFLICT (visitor_id, listing_id)
-           DO UPDATE SET weight=GREATEST(listing_views.weight,3),
-                         created_at=now()""",
-        (visitor, listing_id),
-    )
-    execute(
-        """INSERT INTO recommendation_events
-           (visitor_id,recommended_listing_id,source_listing_id,event_type,success_weight)
-           VALUES (%s,%s,NULL,'purchase',3)""",
-        (visitor, listing_id),
-    )
-    recommender.adjust_dynamic_weights("purchase", "content")
+    # Strength 3 (the strongest). Updates this buyer's CB/CF weights once.
+    recommender.record_interaction(visitor, listing_id, recommender.PURCHASE_WEIGHT)
     return jsonify({"success": True, "order": {"id": order["id"], "status": "Pending"}}), 201

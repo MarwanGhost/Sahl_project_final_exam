@@ -14,8 +14,8 @@
             }
         } catch (e) {}
     </script>
-    <link rel="stylesheet" href="sahl_custom_styles.css">
-    <link rel="stylesheet" href="/tailwind.css">
+    <link rel="stylesheet" href="/css/styles.css">
+    <link rel="stylesheet" href="/css/tailwind.css">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom CSS -->
@@ -183,8 +183,8 @@
 
             <!-- Recommended (collaborative filtering) -->
             <div id="recs-wrap" class="hidden py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <span class="text-xs font-extrabold text-sahl-700 uppercase tracking-wider">Picked for you</span>
-                <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Recommended for you</h2>
+                <span id="recs-kicker" class="text-xs font-extrabold text-sahl-700 uppercase tracking-wider">Picked for you</span>
+                <h2 id="recs-title" class="text-xl sm:text-2xl font-bold text-slate-900">Recommended for you</h2>
                 <p id="recs-reason" class="hidden text-xs text-slate-500 mt-1 mb-6"></p>
                 <div id="recs-grid" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
             </div>
@@ -679,6 +679,6 @@
     <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-md space-y-2 pointer-events-none"></div>
 
     <!-- External Application Script -->
-    <script src="sahl_frontend_javascript_application.js?v=20261213-browse-recs"></script>
+    <script src="/js/app.js?v=20261213-browse-recs"></script>
 </body>
 </html>

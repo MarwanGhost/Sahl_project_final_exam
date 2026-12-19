@@ -305,9 +305,9 @@ async function viewUser(email) {
                     ['View Weight', parameters.view_weight ?? 1],
                     ['Favorite Weight', parameters.favorite_weight ?? 2],
                     ['Purchase Weight', parameters.purchase_weight ?? 3],
-                    ['CF Minimum Shared Users', parameters.cf_min_shared ?? 2],
-                    ['History Size', parameters.history_size ?? 5],
-                    ['Recency Decay', parameters.recency_decay ?? 0.85],
+                    ['Recommendation Mode', parameters.mode ?? 'Popular / Recent'],
+                    ['Similar Users Found', collaborativeDetails.similar_user_count ?? 0],
+                    ['Products Interacted With', parameters.interacted_products ?? 0],
                     ['Category / Brand / Keyword', `${parameters.content_category_weight ?? 50}% / ${parameters.content_brand_weight ?? 30}% / ${parameters.content_keyword_weight ?? 20}%`],
                     ['Dynamic Weights', `Content ${hybrid.content_weight}% / Collaborative ${hybrid.collaborative_weight}%`],
                 ].map(([label,value]) => `
@@ -358,18 +358,18 @@ async function viewUser(email) {
         <section class="mb-5">
             <h3 class="font-extrabold text-slate-900 mb-3">Recommended Products</h3>
             ${recs.length ? table(
-                ['Image','Product','Category','Content Score','Collaborative Score','Hybrid Score'],
+                ['Image','Product','Category','Content Score','Collaborative Score','Final Score'],
                 recs.map(row=>`
                     <tr>
                         <td class="px-4 py-3">${row.image ? `<img src="${esc(row.image)}" alt="" class="w-14 h-14 object-cover rounded-lg">` : '—'}</td>
                         <td class="px-4 py-3 font-bold text-slate-900">${esc(row.title)}</td>
                         <td class="px-4 py-3">${esc(row.category)}</td>
-                        <td class="px-4 py-3">${row.content_score}</td>
-                        <td class="px-4 py-3">${row.collaborative_score}</td>
-                        <td class="px-4 py-3 font-bold">${row.hybrid_score}</td>
+                        <td class="px-4 py-3">${row.content_score ?? '—'}</td>
+                        <td class="px-4 py-3">${row.collaborative_score ?? '—'}</td>
+                        <td class="px-4 py-3 font-bold">${row.hybrid_score ?? '—'}</td>
                     </tr>
                 `).join('')
-            ) : empty('No recommended products are available for this user')}
+            ) : empty('No personalized recommendations yet (new user, or not enough activity). Popular products shown to shoppers are not listed here.')}
         </section>
 
         <section>

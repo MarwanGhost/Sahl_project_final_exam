@@ -1,8 +1,15 @@
+# secrets: never commit these
 .env
 env.txt
+
+# Python
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+
+# tools and editors
 .vercel/
-.vercel
+.vscode/
+.DS_Store
+*.patch

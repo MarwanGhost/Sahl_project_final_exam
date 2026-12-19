@@ -4,7 +4,7 @@ Photo ids are the long number after "photo-" in an images.unsplash.com address.
 To use your own picture for an ad, add its title and any image address below:
     "My ad title": "https://example.com/my-photo.jpg",
 These are stock photos of the same KIND of product (a phone, a laptop, sneakers...),
-not the exact model. Ads that are not listed keep their labelled placeholder.
+not the exact model. Ads that are not listed show a labelled placeholder with the product name.
 """
 
 SAMSUNG_1 = "1581287053822-fd7bf4f4bfec"   # black Samsung Galaxy phone
@@ -42,7 +42,7 @@ PHOTO_BY_TITLE = {
     "MacBook Air M1 13-inch 256GB": MACBOOK,
     "Adidas Ultraboost Shoes Size 42": SNEAKERS,
     "Casio G-Shock Watch": WATCH,
-    # ---- demo ads (seed_demo.py)
+    # ---- demo ads (scripts/seed_demo.py)
     "Samsung Galaxy S21 Ultra 256GB": SAMSUNG_2,
     "Samsung Galaxy A54 128GB": SAMSUNG_1,
     "Samsung Galaxy Note 20 Ultra 256GB": SAMSUNG_2,
@@ -68,15 +68,13 @@ PHOTO_BY_TITLE = {
 }
 
 
-def photo_url(title, category=None):
-    """Return a real photo address for an ad, with a category fallback."""
-    lock = sum((index + 1) * ord(char) for index, char in enumerate(title)) % 100000
+def photo_url(title):
+    """Photo address for an ad, or None when no matching photo is listed for that title.
+    (No random fallback: a wrong picture is worse than a labelled placeholder.)"""
     value = PHOTO_BY_TITLE.get(title)
-    if value is None and category:
-        seed = str(lock) + "-" + "".join(ch.lower() if ch.isalnum() else "-" for ch in title)
-        return f"https://picsum.photos/seed/{seed[:80]}/500/375"
     if value is None:
         return None
     if value.startswith("http"):
         return value
+    lock = sum((index + 1) * ord(char) for index, char in enumerate(title)) % 100000
     return f"https://images.unsplash.com/photo-{value}?w=500&auto=format&fit=crop&q=60&sahl={lock}"

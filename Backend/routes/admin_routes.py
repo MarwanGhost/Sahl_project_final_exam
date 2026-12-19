@@ -333,62 +333,27 @@ def admin_user_recommendations(email):
     def ranked(mapping):
         return [{"name": name, "weight": weight} for name, weight in sorted(mapping.items(), key=lambda x: (-x[1], x[0]))[:10]]
 
-    shared_users = set()
-    interacted_ids = set(activity)
-    if interacted_ids:
-        all_users = fetch_all(
-            """SELECT DISTINCT visitor_id FROM listing_views
-               WHERE listing_id = ANY(%s::int[]) AND visitor_id<>%s
-               UNION
-               SELECT DISTINCT visitor_id FROM favorites
-               WHERE listing_id = ANY(%s::int[]) AND visitor_id<>%s""",
-            (list(list(interacted_ids)), visitor_id, list(list(interacted_ids)), visitor_id),
-        )
-        shared_users = {row["visitor_id"] for row in all_users if row["visitor_id"]}
-
-    snap = recommender.snapshot_public()
-    recommended, based_on = recommender.recommend_for_visitor(visitor_id, limit=10)
-    content_weight, collaborative_weight = recommender.dynamic_weights()
+    # Everything below comes straight from the recommender, so the admin sees what the user sees.
+    # create_weights=False: only looking at a user must not create or change anything.
+    details = recommender.recommendation_details(visitor_id, limit=10, create_weights=False)
+    mode = details["mode"]
+    # Popular/recent fallback products are NOT personalised, so a cold-start user shows no list here.
+    personalized_items = [] if mode == "cold-start" else details["items"]
+    content_weight, collaborative_weight = recommender.get_user_weights(visitor_id)  # saved for this user
+    method_names = {"hybrid": "Hybrid", "content-based": "Content-Based",
+                    "collaborative": "Collaborative", "cold-start": "Popular / Recent"}
     recommendation_rows = []
-    max_shared = 0
-    mode = "cold-start"
-    for item in recommended:
-        cid = item["id"]
-        content = 0.0
-        collaborative = 0.0
-        hybrid = float(item.get("match", 0))
-        method = "Cold-Start"
-        for source in based_on:
-            source_item = snap["by_id"].get(source["id"])
-            candidate = snap["by_id"].get(cid)
-            if source_item and candidate:
-                breakdown = recommender.hybrid_scores(source_item, snap["listings"], snap["interactions"]).get(cid)
-                if breakdown:
-                    content = max(content, breakdown["content"])
-                    collaborative = max(collaborative, breakdown["collaborative"])
-                    hybrid = max(hybrid, breakdown["score"])
-                    max_shared = max(max_shared, breakdown["shared_visitors"])
-                    if breakdown["mode"] != "cold-start":
-                        mode = breakdown["mode"]
-        if not based_on:
-            method = "Fallback"
-        elif max_shared == 0:
-            method = "Cold-Start"
-        elif max_shared >= recommender.CF_MIN_SHARED:
-            method = "Hybrid"
-        elif max_shared > 0:
-            method = "Hybrid"
-        else:
-            method = "Content-Based"
+    for item in personalized_items:
+        scores = item.get("scores", {})
         recommendation_rows.append({
-            "id": cid,
+            "id": item["id"],
             "title": item["title"],
             "category": item["category"],
             "image": item["image"],
-            "content_score": round(content, 2),
-            "collaborative_score": round(collaborative, 2),
-            "hybrid_score": round(hybrid, 2),
-            "method": method,
+            "content_score": scores.get("content"),            # None = that method was not available
+            "collaborative_score": scores.get("collaborative"),
+            "hybrid_score": scores.get("hybrid"),
+            "method": method_names[mode],
         })
 
     history = []
@@ -400,29 +365,17 @@ def admin_user_recommendations(email):
         history.append({"listing_id": row["listing_id"], "title": row["title"], "type": "Purchase", "date": row["date"], "weight": 3})
     history.sort(key=lambda row: row["date"], reverse=True)
 
-    if not activity:
-        mode = "cold-start"
-
-    collab_available = bool(shared_users) and max_shared > 0
-    collaborative_message = (
-        "Similar-user collaborative recommendations are available."
-        if collab_available
-        else "Not enough interaction data for collaborative recommendations."
-    )
-
     return jsonify({
         "success": True,
         "parameters": {
             "view_weight": recommender.VIEW_WEIGHT,
             "favorite_weight": recommender.FAVORITE_WEIGHT,
             "purchase_weight": recommender.PURCHASE_WEIGHT,
-            "cf_min_shared": recommender.CF_MIN_SHARED,
-            "history_size": recommender.HISTORY_SIZE,
-            "recency_decay": recommender.RECENCY_DECAY,
-            "cache_seconds": recommender.CACHE_SECONDS,
             "content_category_weight": recommender.W_CATEGORY,
             "content_brand_weight": recommender.W_BRAND,
             "content_keyword_weight": recommender.W_KEYWORDS,
+            "mode": method_names[mode],
+            "interacted_products": len(details["history"]),
         },
         "profile": {
             "user_id": user["email"],
@@ -440,33 +393,28 @@ def admin_user_recommendations(email):
             "explanation": "Views add 1, favorites add 2, and purchases add 3 to category, brand, and keyword preferences.",
         },
         "collaborative": {
-            "available": collab_available,
-            "similar_user_count": len(shared_users),
-            "shared_interaction_product_count": len(interacted_ids),
-            "shared_user_ids": sorted(shared_users)[:10],
-            "message": collaborative_message,
+            "available": details["cf_ok"],
+            "similar_user_count": details["similar_users"],
+            "shared_interaction_product_count": len(details["history"]),
+            "message": ("Similar-user collaborative recommendations are available."
+                        if details["cf_ok"] else "Not enough interaction data for collaborative recommendations."),
         },
         "hybrid": {
             "content_weight": content_weight,
             "collaborative_weight": collaborative_weight,
             "mode": mode,
-            "cold_start": not activity or not collab_available,
+            "cold_start": mode == "cold-start",
             "explanation": (
-                f"The system currently gives {content_weight}% weight to content similarity "
-                f"(category, brand, and keyword matching) and {collaborative_weight}% weight "
-                "to collaborative similarity (users who interacted with similar products). "
-                "This user is in cold-start mode because there is no enough shared interaction "
-                "data, so recommendations rely primarily on content and popularity fallback."
-                if not activity or not collab_available
-                else f"The system blends {content_weight}% content similarity with "
-                     f"{collaborative_weight}% collaborative similarity. Shared-user evidence "
-                     "is used progressively based on the number of overlapping interactions."
+                f"This user's saved weights are {content_weight}% content-based and "
+                f"{collaborative_weight}% collaborative. Current method: {method_names[mode]}. "
+                "Each new view, favorite or purchase moves the weights by 1, 2 or 3 points "
+                "towards the method that scored higher."
             ),
             "method_explanation": {
-                "cold_start": "No reliable shared-user evidence: content matching and trending products are used.",
-                "content": "Recommendations are ranked from category, brand, and keyword similarity.",
-                "collaborative": "Recommendations are influenced by products viewed or saved by similar users.",
-                "hybrid": "Content and collaborative scores are blended using the dynamic weights.",
+                "cold_start": "No usable history: popular and recent products are shown.",
+                "content": "Only content similarity is available (CB 100%).",
+                "collaborative": "Only similar-user data is available (CF 100%).",
+                "hybrid": "Content and collaborative scores are mixed with this user's saved weights.",
             },
         },
         "recommendations": recommendation_rows,

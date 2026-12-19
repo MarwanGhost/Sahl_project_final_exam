@@ -1,5 +1,9 @@
 """Create the tables and add the stations + sample parcels (safe to re-run)."""
 import os
+import sys
+
+# These scripts live in Backend/scripts but use the modules in Backend (database, config...)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from database import get_connection
 from category_system import CATEGORY_SYSTEM, normalize_keywords
 from werkzeug.security import generate_password_hash
@@ -35,13 +39,20 @@ PARCELS = [
 
 
 def main():
-    schema = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
+    schema = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sql", "schema.sql")
     with open(schema, encoding="utf-8") as f:
         sql = f.read()
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(sql)
+            # Every existing account gets its starting recommendation weights (CB 50% / CF 50%).
+            # The id is built the same way as the app does: "u_" + first 32 chars of sha256(email).
+            cur.execute(
+                """INSERT INTO user_recommendation_weights (visitor_id)
+                   SELECT 'u_' || substr(encode(sha256(convert_to(email, 'UTF8')), 'hex'), 1, 32) FROM users
+                   ON CONFLICT (visitor_id) DO NOTHING"""
+            )
             cur.execute(
                 """UPDATE users SET role='admin' WHERE lower(email)=lower(%s)""",
                 ("Adminmail@gmail.com",),
@@ -147,8 +158,6 @@ def main():
         conn.commit()
     finally:
         conn.close()
-    from seed_demo import main as seed_demo
-    seed_demo()
     print("Database ready.")
 
 

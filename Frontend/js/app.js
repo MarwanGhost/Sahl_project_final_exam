@@ -1059,10 +1059,20 @@ function paintRecommended(data) {
     grid.querySelectorAll('[data-product-id]').forEach(card => {
         card.addEventListener('click', () => recordRecommendationEvent(Number(card.dataset.productId), null, 'view'));
     });
+    // Say which method produced the list. Popular/recent products are NOT personalised, so they are
+    // not labelled "Recommended for you".
+    const names = (data.based_on || []).slice(0, 2).map(b => b.title).join(' and ');
+    const labels = {
+        'hybrid':        ['Picked for you', 'Recommended for you', `Hybrid picks: similar to ${names} and liked by shoppers like you`],
+        'content-based': ['Picked for you', 'Recommended for you', `Similar to what you looked at: ${names}`],
+        'collaborative': ['Picked for you', 'Recommended for you', 'Liked by shoppers with similar taste'],
+    };
+    const [kicker, title, why] = labels[data.mode] || ['Trending', 'Popular right now', 'Popular and new products on Sahl'];
+    document.getElementById('recs-kicker').textContent = kicker;
+    document.getElementById('recs-title').textContent = title;
     const reason = document.getElementById('recs-reason');
     if (reason) {
-        const names = (data.based_on || []).slice(0, 2).map(b => b.title);
-        reason.textContent = names.length ? `Because you looked at ${names.join(' and ')}` : 'Popular with shoppers right now';
+        reason.textContent = why;
         reason.classList.remove('hidden');
     }
     wrap.classList.remove('hidden');

@@ -1,8 +1,8 @@
 """Add demo ads + simulated shopper activity so the recommender has data to learn from.
 
-    python init_db.py        # once, creates the favorites table etc. (safe to re-run)
-    python seed_demo.py      # adds the ads and the fake shoppers (safe to re-run)
-    python seed_demo.py --remove   # removes everything this script added
+    python scripts/init_db.py        # once, creates the favorites table etc. (safe to re-run)
+    python scripts/seed_demo.py      # adds the ads and the fake shoppers (safe to re-run)
+    python scripts/seed_demo.py --remove   # removes everything this script added
 
 What it creates
   * 240 extra ads - 30 in each category (is_seed = TRUE, so ads posted by real
@@ -12,11 +12,15 @@ What it creates
     hunters); a shopper views 4-7 ads in their taste, now and then something random,
     and sometimes saves one with the heart. The data is the same on every run.
 """
-import random
+import os
 import sys
+import random
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
+
+# These scripts live in Backend/scripts but use the modules in Backend (database, config...)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from database import get_connection
 from demo_images import photo_url
 from category_system import normalize_keywords
@@ -186,7 +190,7 @@ SHOPPERS_PER_PERSONA = 12
 
 
 def image_url(title, category):
-    real = photo_url(title, category)
+    real = photo_url(title)
     if real:
         return real
     bg, fg = COLORS[category]

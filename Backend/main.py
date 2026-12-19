@@ -55,12 +55,12 @@ def frontend_index():
 
 @app.route("/admin/login", methods=["GET"])
 def admin_login_page():
-    return send_from_directory(FRONTEND_DIR, "admin_login.html")
+    return send_from_directory(FRONTEND_DIR, "admin/login.html")
 
 
 @app.route("/admin/dashboard", methods=["GET"])
 def admin_dashboard_page():
-    return send_from_directory(FRONTEND_DIR, "admin_dashboard.html")
+    return send_from_directory(FRONTEND_DIR, "admin/dashboard.html")
 
 
 @app.route("/admin/users", methods=["GET"])
@@ -71,7 +71,7 @@ def admin_dashboard_page():
 @app.route("/admin/categories", methods=["GET"])
 @app.route("/admin/reports", methods=["GET"])
 def admin_section_page():
-    return send_from_directory(FRONTEND_DIR, "admin_dashboard.html")
+    return send_from_directory(FRONTEND_DIR, "admin/dashboard.html")
 
 
 @app.route("/<path:filename>", methods=["GET"])

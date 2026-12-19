@@ -6,7 +6,7 @@ In Vercel project settings, add:
 
 - `DATABASE_URL`: the PostgreSQL connection URL
 
-Do not upload `Backend/.env` or `Backend/env.txt` to GitHub or Vercel source files.
+Never upload `Backend/.env` (or any file with passwords) to GitHub or Vercel source files.
 
 ## 2. Import the repository
 
@@ -24,12 +24,13 @@ Before the first deployment, initialize the database from a machine with the env
 ```bash
 cd Backend
 source .venv/bin/activate
-python init_db.py
+python scripts/init_db.py
 ```
 
-Run `python init_db.py` manually after deployment to create missing tables and
-category metadata, and seed the 30-products-per-category demo inventory. Do not
-run it automatically during serverless cold starts.
+Run `python scripts/init_db.py` manually after deployment to create missing tables and
+category metadata. It no longer adds demo ads or demo shoppers (run
+`python scripts/seed_demo.py` only if you want them; `python scripts/seed_demo.py --remove` deletes
+them). Do not run it automatically during serverless cold starts.
 
 ## 4. Routes
 

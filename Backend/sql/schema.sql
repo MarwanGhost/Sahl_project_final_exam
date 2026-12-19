@@ -146,15 +146,16 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_email);
 CREATE INDEX IF NOT EXISTS idx_transactions_created ON transactions(created_at);
 
-CREATE TABLE IF NOT EXISTS recommendation_weights (
-    id INTEGER PRIMARY KEY DEFAULT 1,
-    content_weight INTEGER NOT NULL DEFAULT 50 CHECK (content_weight BETWEEN 30 AND 70),
-    collaborative_weight INTEGER NOT NULL DEFAULT 50 CHECK (collaborative_weight BETWEEN 30 AND 70),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+-- One pair of recommendation weights per user (CB % and CF %), changed by that user's own
+-- activity. Both are 0-100 and always add up to 100. (The old shared table
+-- recommendation_weights is no longer used.)
+CREATE TABLE IF NOT EXISTS user_recommendation_weights (
+    visitor_id TEXT PRIMARY KEY,
+    content_weight INTEGER NOT NULL DEFAULT 50 CHECK (content_weight BETWEEN 0 AND 100),
+    collaborative_weight INTEGER NOT NULL DEFAULT 50 CHECK (collaborative_weight BETWEEN 0 AND 100),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (content_weight + collaborative_weight = 100)
 );
-INSERT INTO recommendation_weights (id, content_weight, collaborative_weight)
-VALUES (1, 50, 50)
-ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS recommendation_events (
     id SERIAL PRIMARY KEY,
