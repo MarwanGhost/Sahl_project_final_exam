@@ -299,24 +299,69 @@ def shift_user_weights(user_id, delta):
         {"u": user_id, "start": START_CB_WEIGHT, "d": delta},
     )
 
+def get_distinct_interaction_count(user_id):
+    """Count distinct active products interacted with by this user."""
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS interaction_count
+        FROM (
+            SELECT lv.listing_id
+            FROM listing_views lv
+            JOIN listings l ON l.id = lv.listing_id
+            WHERE lv.visitor_id = %s
+              AND l.status = 'Active'
+
+            UNION
+
+            SELECT f.listing_id
+            FROM favorites f
+            JOIN listings l ON l.id = f.listing_id
+            WHERE f.visitor_id = %s
+              AND l.status = 'Active'
+        ) AS interactions
+        """,
+        (user_id, user_id),
+    )
+
+    return int(row["interaction_count"] or 0) if row else 0
 
 def update_weights_after_interaction(user_id, activity_weight):
-    """Re-score the user's candidates and nudge the saved weights. Needs both CB and CF,
-    otherwise there is nothing to compare and the weights stay as they are.
-    Called once per NEW interaction only (never when recommendations are just loaded)."""
+    """Adjust hybrid weights starting from the second distinct interaction."""
+
+    # Count distinct products the user has interacted with
+    interaction_count = get_distinct_interaction_count(user_id)
+
+    # Do not adjust weights after the first interaction
+    if interaction_count < 2:
+        return get_user_weights(user_id)
+
     data = load_data()
     stored = get_user_weights(user_id)
-    result = rank_products(user_id, data["matrix"], data["listings"], stored)
+
+    result = rank_products(
+        user_id,
+        data["matrix"],
+        data["listings"],
+        stored
+    )
+
     if not (result["cb_ok"] and result["cf_ok"]):
         return stored
+
     cb_average = sum(result["cb"].values()) / len(result["cb"])
     cf_average = sum(result["cf"].values()) / len(result["cf"])
-    new = adjust_weights(stored[0], cb_average, cf_average, activity_weight)
+
+    new = adjust_weights(
+        stored[0],
+        cb_average,
+        cf_average,
+        activity_weight
+    )
+
     if new != stored:
         shift_user_weights(user_id, new[0] - stored[0])
+
     return new
-
-
 # ============================================================================
 # 6. DATABASE: LOAD DATA AND RECORD INTERACTIONS
 # ============================================================================
