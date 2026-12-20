@@ -1,15 +1,9 @@
-<<<<<<< HEAD
-from flask import Blueprint, jsonify
-
-from database import fetch_all
-=======
 from flask import Blueprint, jsonify, request
 
 import delivery
 import shipping
 from database import fetch_all, fetch_one
 from utils import error
->>>>>>> bf63dca (Initial commit)
 
 stations_bp = Blueprint("stations", __name__)
 
@@ -20,8 +14,6 @@ def get_stations():
         "SELECT id, name, governorate, address, status FROM stations ORDER BY sort_order, name"
     )
     return jsonify({"success": True, "stations": rows})
-<<<<<<< HEAD
-=======
 
 
 @stations_bp.route("/api/shipping/estimate", methods=["GET"])
@@ -43,4 +35,3 @@ def shipping_estimate():
         return error("No Sahl station is open right now.", 503)
     plan = shipping.delivery_plan(origin["governorate"], destination["governorate"], shipping.today_in_egypt())
     return jsonify({"success": True, "delivery": delivery.plan_json(origin, destination, plan)})
->>>>>>> bf63dca (Initial commit)

@@ -11,11 +11,8 @@ Sahl_project_final_exam/
 │   ├── main.py               starts the app and serves the Frontend
 │   ├── routes/               one file per feature (listings, auth, admin, ...)
 │   ├── recommender.py        the recommendation algorithm
-<<<<<<< HEAD
-=======
 │   ├── shipping.py           the 27 governorates, delivery time / fee / arrival date (no database)
 │   ├── delivery.py           picks the pickup and drop-off stations of a parcel
->>>>>>> bf63dca (Initial commit)
 │   ├── database.py  config.py  utils.py  queries.py  auth.py  category_system.py
 │   ├── sql/                  schema.sql (tables) and seed.sql (sample data)
 │   ├── scripts/              run once by hand: init_db.py, seed_demo.py, update_images.py
@@ -55,8 +52,6 @@ Rebuild `Frontend/css/tailwind.css` after changing the page styles (run from the
 npx tailwindcss@3.4.17 -c Frontend/tailwind/tailwind.config.js -i Frontend/tailwind/input.css -o Frontend/css/tailwind.css --minify
 ```
 
-<<<<<<< HEAD
-=======
 ## Delivery: how the route, time and fee are worked out
 
 - Every governorate has one Sahl station (`STATIONS` in `scripts/init_db.py`; addresses are demo data, replace them with real ones).
@@ -65,5 +60,4 @@ npx tailwindcss@3.4.17 -c Frontend/tailwind/tailwind.config.js -i Frontend/tailw
 - The buyer sees the route, arrival date, total days and fee before paying (`GET /api/shipping/estimate`) and on the tracking page (`GET /api/track/<code>`). Each order gets a tracking code (`SAHL-10001`, ...). Signed-in buyers also see their own codes (`GET /api/my-parcels`).
 - When an admin changes an order's status, the parcel's tracking status follows it.
 
->>>>>>> bf63dca (Initial commit)
 Never commit `Backend/.env`: it holds your database password.

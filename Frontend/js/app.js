@@ -15,8 +15,6 @@ let selectedSubscriptionPlan = null;
 let subscriptionData = null;
 let subscriptionRenewing = false;
 
-<<<<<<< HEAD
-=======
 // All 27 governorates (English, Arabic). Cairo, Giza and Alexandria first, the rest A-Z.
 const GOVERNORATES = [
     ['Cairo', 'القاهرة'], ['Giza', 'الجيزة'], ['Alexandria', 'الإسكندرية'],
@@ -43,7 +41,6 @@ function populateGovernorateSelects() {
     fill('post-gov', false);
 }
 
->>>>>>> bf63dca (Initial commit)
 let listingsData = [];
 let stationsData = [];
 let favoriteIds = new Set();
@@ -90,20 +87,11 @@ function normalizeListing(l) {
 }
 
 function normalizeStation(s) {
-<<<<<<< HEAD
-    return { ...s, gov: s.gov || s.governorate || '', hours: s.hours || 'See station', capacity: s.capacity || '—', phone: s.phone || '—' };
-=======
     return { ...s, gov: s.gov || s.governorate || '' };
->>>>>>> bf63dca (Initial commit)
 }
 
 function normalizeParcel(p) {
     if (!p) return null;
-<<<<<<< HEAD
-    const steps = (p.history || []).map(h => ({ time: h.time, title: h.step, desc: `${p.origin} → ${p.destination}`, done: true }));
-    steps.push({ time: p.estimatedDelivery ? `ETA ${p.estimatedDelivery}` : 'Pending', title: `Heading to ${p.destination}`, desc: p.status, done: false });
-    return { item: p.item, price: p.price || 'Held in escrow', status: p.status, steps };
-=======
     if (p.delivery) { // full details: route, dates and a dated timeline
         return {
             item: p.item,
@@ -116,7 +104,6 @@ function normalizeParcel(p) {
     const steps = (p.history || []).map(h => ({ time: h.time, title: h.step, desc: `${p.origin} → ${p.destination}`, state: 'done' }));
     steps.push({ time: p.estimatedDelivery ? `ETA ${p.estimatedDelivery}` : 'Pending', title: `Heading to ${p.destination}`, desc: p.status, state: 'upcoming' });
     return { item: p.item, price: p.price || 'Held in escrow', status: p.status, delivery: null, steps };
->>>>>>> bf63dca (Initial commit)
 }
 
 // THEME (dark mode)
@@ -206,10 +193,7 @@ function clearAuthError() {
 
 // INITIALIZATION ON LOAD
 window.addEventListener('DOMContentLoaded', () => {
-<<<<<<< HEAD
-=======
     populateGovernorateSelects();
->>>>>>> bf63dca (Initial commit)
     restoreSession();
     updateThemeIcon();
     initSearchPanel();
@@ -318,10 +302,7 @@ function switchStationTab(tab) {
         trackSub.classList.remove('hidden');
         btnTrack.className = "px-4 py-2 rounded-lg bg-white text-sahl-700 shadow-sm transition-all";
         btnExp.className = "px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition-all";
-<<<<<<< HEAD
-=======
         loadMyParcels();
->>>>>>> bf63dca (Initial commit)
     }
 }
 
@@ -937,11 +918,7 @@ const QUICK_CATEGORIES = [
     'Vehicles & Automotive',
     'Books, Hobbies & Other',
 ];
-<<<<<<< HEAD
-const QUICK_GOVS = ['All', 'Cairo', 'Giza', 'Alexandria', 'Faiyum', 'Luxor', 'Sharqia', 'Dakahlia'];
-=======
 const QUICK_GOVS = ['All', ...GOVERNORATE_NAMES];
->>>>>>> bf63dca (Initial commit)
 const QUICK_CONDITIONS = ['All', 'Like New', 'Good', 'Fair'];
 const QUICK_PRICES = [
     { label: 'Any price', min: '', max: '' },
@@ -1073,10 +1050,7 @@ function onIdentityChanged() {
     loadFavorites();
     renderRecommended();
     if (activeView === 'favorites') renderFavoritesPage();
-<<<<<<< HEAD
-=======
     loadMyParcels();
->>>>>>> bf63dca (Initial commit)
 }
 
 function trackView(id, type = 'view') {
@@ -1568,8 +1542,6 @@ function filterStationsByGov(gov) {
     renderStationsList(filtered);
 }
 
-<<<<<<< HEAD
-=======
 // Only show details a station really has (the API gives name, governorate, address and status).
 function stationDetailRows(st) {
     const row = (icon, label, value, cls) => `
@@ -1586,7 +1558,6 @@ function stationDetailRows(st) {
     return `<div class="border-t border-slate-100 pt-3 space-y-1.5 text-[11px] text-slate-600">${rows.join('')}</div>`;
 }
 
->>>>>>> bf63dca (Initial commit)
 function renderStationsList(list) {
     const grid = document.getElementById('stations-grid');
     const countLabel = document.getElementById('station-count');
@@ -1616,24 +1587,7 @@ function renderStationsList(list) {
 
             <p class="text-xs text-slate-500 leading-relaxed"><i class="fa-solid fa-map-pin text-sahl-600 mr-1"></i>${esc(st.address)}</p>
 
-<<<<<<< HEAD
-            <div class="border-t border-slate-100 pt-3 space-y-1.5 text-[11px] text-slate-600">
-                <div class="flex items-center justify-between">
-                    <span><i class="fa-regular fa-clock mr-1 text-slate-400"></i> Hours:</span>
-                    <span class="font-semibold text-slate-800">${esc(st.hours)}</span>
-                </div>
-                <div class="flex items-center justify-between">
-                    <span><i class="fa-solid fa-cubes mr-1 text-slate-400"></i> Locker Capacity:</span>
-                    <span class="font-semibold text-sahl-700">${esc(st.capacity)}</span>
-                </div>
-                <div class="flex items-center justify-between">
-                    <span><i class="fa-solid fa-phone mr-1 text-slate-400"></i> Contact:</span>
-                    <span class="font-mono text-slate-700">${esc(st.phone)}</span>
-                </div>
-            </div>
-=======
             ${stationDetailRows(st)}
->>>>>>> bf63dca (Initial commit)
         </div>
     `).join('');
 }
@@ -1652,20 +1606,6 @@ async function performTrackingSearch() {
 
     let record = null;
     try {
-<<<<<<< HEAD
-        const response = await fetch(`${API_BASE_URL}/track/${code}`);
-        if (response.ok) {
-            record = normalizeParcel((await response.json()).parcel);
-        } else {
-            record = getFallbackTrackingData()[code];
-        }
-    } catch (e) {
-        record = getFallbackTrackingData()[code];
-    }
-
-    if (!record) {
-        showToast(`Tracking code "${code}" not found. Try SAHL-1001.`, 'error');
-=======
         const response = await fetch(`${API_BASE_URL}/track/${encodeURIComponent(code)}`);
         if (response.ok) {
             record = normalizeParcel((await response.json()).parcel);
@@ -1678,7 +1618,6 @@ async function performTrackingSearch() {
 
     if (!record) {
         showToast(`Tracking code "${code}" not found. Check the code and try again.`, 'error');
->>>>>>> bf63dca (Initial commit)
         box.classList.add('hidden');
         return;
     }
@@ -1688,20 +1627,6 @@ async function performTrackingSearch() {
     document.getElementById('track-item-name').innerText = record.item;
     document.getElementById('track-price-disp').innerText = record.price;
     document.getElementById('track-status-pill').innerText = record.status;
-<<<<<<< HEAD
-
-    const stepsContainer = document.getElementById('tracking-timeline-steps');
-    stepsContainer.innerHTML = record.steps.map(step => `
-        <div class="relative pl-2">
-            <div class="absolute -left-[31px] top-0 w-4 h-4 rounded-full ${step.done ? 'bg-sahl-600 ring-4 ring-sahl-100' : 'bg-slate-300'} border-2 border-white"></div>
-            <span class="text-[10px] font-bold ${step.done ? 'text-sahl-700' : 'text-slate-400'} uppercase">${esc(step.time)}</span>
-            <h5 class="font-bold text-xs text-slate-800 mt-0.5">${esc(step.title)}</h5>
-            <p class="text-[11px] text-slate-500 mt-0.5">${esc(step.desc)}</p>
-        </div>
-    `).join('');
-
-    showToast(`Tracking loaded for parcel ${code}`, 'success');
-=======
     document.getElementById('tracking-route').innerHTML = record.delivery ? deliverySummaryHtml(record.delivery) : '';
 
     const stepsContainer = document.getElementById('tracking-timeline-steps');
@@ -1787,7 +1712,6 @@ function deliverySummaryHtml(d) {
             ${tile('Takes', dayWord(d.total_days), `1 day for the seller to drop it off, then ${dayWord(d.transit_days)} on the road`)}
             ${tile('Delivery fee', `${Number(d.shipping_fee).toLocaleString()} EGP`)}
         </div>`;
->>>>>>> bf63dca (Initial commit)
 }
 
 // BUY & ESCROW MODAL LOGIC
@@ -1808,25 +1732,6 @@ function openBuyModal(itemId) {
     document.getElementById('buy-modal-seller').innerText = `Seller: ${item.seller} • Drop-off Station: ${esc(item.station)}`;
     document.getElementById('buy-modal-price').innerText = `${item.price.toLocaleString()} EGP`;
 
-<<<<<<< HEAD
-    const escrowFee = Math.round(item.price * 0.03);
-    const shipFee = 120;
-    const total = item.price + shipFee + escrowFee;
-
-    document.getElementById('buy-modal-escrowfee').innerText = `${escrowFee.toLocaleString()} EGP`;
-    document.getElementById('buy-modal-total').innerText = `${total.toLocaleString()} EGP`;
-
-    document.getElementById('buy-modal').classList.remove('hidden');
-}
-
-function closeBuyModal() {
-    document.getElementById('buy-modal').classList.add('hidden');
-}
-
-async function confirmEscrowPurchase() {
-    if (currentSelectedListingForBuy) trackView(currentSelectedListingForBuy.id, 'purchase');
-    const station = document.getElementById('buy-modal-station-select')?.value;
-=======
     fillPickupStations();
     currentDelivery = null;
     renderBuyTotals();
@@ -1896,7 +1801,6 @@ async function confirmEscrowPurchase() {
         return;
     }
     if (currentSelectedListingForBuy) trackView(currentSelectedListingForBuy.id, 'purchase');
->>>>>>> bf63dca (Initial commit)
     if (currentSelectedListingForBuy) {
         try {
             const response = await fetch(`${API_BASE_URL}/orders`, {
@@ -1912,12 +1816,8 @@ async function confirmEscrowPurchase() {
             if (!response.ok) throw new Error(data.message || 'Could not create order');
             closeBuyModal();
             recordRecommendationEvent(currentSelectedListingForBuy.id, activeListingId, 'purchase');
-<<<<<<< HEAD
-            showToast(`Purchase request created! Order #${data.order.id} is pending.`, 'success');
-=======
             showToast(`Order placed! Your tracking code is ${data.tracking_code}.`, 'success');
             if (data.tracking_code) showTrackingFor(data.tracking_code);  // show the route straight away
->>>>>>> bf63dca (Initial commit)
             return;
         } catch (err) {
             showToast(err.message || 'Could not create order.', 'error');

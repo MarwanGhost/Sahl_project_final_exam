@@ -27,11 +27,7 @@ source .venv/bin/activate
 python scripts/init_db.py
 ```
 
-<<<<<<< HEAD
-Run `python scripts/init_db.py` manually after deployment to create missing tables and
-=======
 **Run `python scripts/init_db.py` once before the new version goes live**: it adds the delivery columns to `parcels` and the stations for all 27 governorates (the new code needs both). Run `python scripts/init_db.py` manually after deployment to create missing tables and
->>>>>>> bf63dca (Initial commit)
 category metadata. It no longer adds demo ads or demo shoppers (run
 `python scripts/seed_demo.py` only if you want them; `python scripts/seed_demo.py --remove` deletes
 them). Do not run it automatically during serverless cold starts.

@@ -6,24 +6,13 @@ from flask import Blueprint, jsonify
 from database import execute, fetch_all, fetch_one
 from routes.auth_routes import current_user
 from utils import get_json_dict, error
-<<<<<<< HEAD
-=======
 import delivery
 import shipping
->>>>>>> bf63dca (Initial commit)
 import recommender
 
 escrow_bp = Blueprint("escrow", __name__)
 
 
-<<<<<<< HEAD
-@escrow_bp.route("/api/track/<code>", methods=["GET"])
-def track(code):
-    p = fetch_one(
-        """SELECT barcode, item, status, origin, destination,
-                  estimated_delivery AS "estimatedDelivery"
-           FROM parcels WHERE barcode = %s""",
-=======
 def _iso(value):
     return value.isoformat() if value else None
 
@@ -40,7 +29,6 @@ def track(code):
            LEFT JOIN stations o ON o.id = p.origin_station_id
            LEFT JOIN stations d ON d.id = p.destination_station_id
            WHERE p.barcode = %s""",
->>>>>>> bf63dca (Initial commit)
         (code.strip().upper(),),
     )
     if not p:
@@ -49,10 +37,6 @@ def track(code):
         "SELECT event_time AS time, step FROM parcel_history WHERE barcode = %s ORDER BY position",
         (p["barcode"],),
     )
-<<<<<<< HEAD
-    p["history"] = history
-    return jsonify({"success": True, "parcel": p})
-=======
     parcel = {
         "barcode": p["barcode"], "item": p["item"], "status": p["status"],
         "origin": p["origin"], "destination": p["destination"],
@@ -98,7 +82,6 @@ def my_parcels():
         for r in rows
     ]
     return jsonify({"success": True, "parcels": parcels})
->>>>>>> bf63dca (Initial commit)
 
 
 @escrow_bp.route("/api/orders", methods=["POST"])
@@ -112,20 +95,12 @@ def create_order():
     except (TypeError, ValueError):
         return error("listing_id is required")
     listing = fetch_one(
-<<<<<<< HEAD
-        "SELECT id, title, price, seller_email, seller FROM listings WHERE id = %s",
-=======
         "SELECT id, title, price, seller_email, seller, governorate FROM listings WHERE id = %s",
->>>>>>> bf63dca (Initial commit)
         (listing_id,),
     )
     if not listing:
         return error("Product not found", 404)
     payment_method = str(data.get("payment_method") or "Escrow").strip()
-<<<<<<< HEAD
-    pickup_station = str(data.get("pickup_station") or "").strip()
-    total = float(listing["price"])
-=======
     destination = delivery.get_station(data.get("pickup_station"))
     if not destination:
         return error("Please choose a pickup station.")
@@ -136,7 +111,6 @@ def create_order():
     total = float(listing["price"])
     ordered_on = shipping.today_in_egypt()
     plan = shipping.delivery_plan(origin["governorate"], destination["governorate"], ordered_on)
->>>>>>> bf63dca (Initial commit)
     order = fetch_one(
         """INSERT INTO orders
                (buyer_email, seller_email, listing_id, product_name, total_price,
@@ -147,8 +121,6 @@ def create_order():
          listing_id, listing["title"], total, payment_method, pickup_station),
         commit=True,
     )
-<<<<<<< HEAD
-=======
     barcode = f"SAHL-{10000 + order['id']}"  # 10000+ keeps clear of the SAHL-100x sample codes
     execute(
         """INSERT INTO parcels
@@ -164,7 +136,6 @@ def create_order():
         "INSERT INTO parcel_history (barcode, position, step, event_time) VALUES (%s,0,%s,%s)",
         (barcode, "Order placed - payment locked in escrow", ordered_on.isoformat()),
     )
->>>>>>> bf63dca (Initial commit)
     execute(
         """INSERT INTO transactions
                (transaction_type, related_order_id, user_email, payment_method,
@@ -175,13 +146,9 @@ def create_order():
     visitor = "u_" + hashlib.sha256(buyer["email"].encode()).hexdigest()[:32]
     # Strength 3 (the strongest). Updates this buyer's CB/CF weights once.
     recommender.record_interaction(visitor, listing_id, recommender.PURCHASE_WEIGHT)
-<<<<<<< HEAD
-    return jsonify({"success": True, "order": {"id": order["id"], "status": "Pending"}}), 201
-=======
     return jsonify({
         "success": True,
         "order": {"id": order["id"], "status": "Pending"},
         "tracking_code": barcode,
         "delivery": delivery.plan_json(origin, destination, plan),
     }), 201
->>>>>>> bf63dca (Initial commit)

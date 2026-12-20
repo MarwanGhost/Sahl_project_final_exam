@@ -15,8 +15,6 @@ STATIONS = [
     ("st-faiyum", "Faiyum City Center Partner Station", "Faiyum", "El Bosta Street, Near Faiyum Post Office", "Operational", 4),
     ("st-luxor", "Luxor Station Drop-Off", "Luxor", "Al Mahatta Street, Opposite Train Station", "Operational", 5),
     ("st-zagazig", "Zagazig University Hub", "Sharqia", "Al Galaa Street, Zagazig", "Operational", 6),
-<<<<<<< HEAD
-=======
     # One station for every other governorate, so a parcel can start or end anywhere.
     # Addresses are demo data: replace them with the real station addresses.
     ("st-banha", "Banha Station", "Qalyubia", "Saad Zaghloul Street, Banha City Center", "Operational", 7),
@@ -40,7 +38,6 @@ STATIONS = [
     ("st-marsamatruh", "Marsa Matrouh Station", "Matrouh", "Alexandria Street, Marsa Matrouh Center", "Operational", 25),
     ("st-arish", "El Arish Station", "North Sinai", "Tahrir Street, El Arish City Center", "Operational", 26),
     ("st-tor", "El Tor Station", "South Sinai", "Main Street, El Tor City Center", "Operational", 27),
->>>>>>> bf63dca (Initial commit)
 ]
 
 PARCELS = [
@@ -63,15 +60,12 @@ PARCELS = [
     ]),
 ]
 
-<<<<<<< HEAD
-=======
 SAMPLE_ROUTES = [
     ("SAHL-1001", "st-nasr", "st-smouha", 1, 2, 100, 22500, "In Transit"),
     ("SAHL-1002", "st-smouha", "st-dokki", 3, 2, 100, 18000, "Ready for Pickup"),
     ("SAHL-1003", "st-nasr", "st-dokki", 5, 1, 70, 32000, "Completed"),
 ]
 
->>>>>>> bf63dca (Initial commit)
 
 def main():
     schema = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sql", "schema.sql")
@@ -180,13 +174,9 @@ def main():
             for s in STATIONS:
                 cur.execute(
                     """INSERT INTO stations (id, name, governorate, address, status, sort_order)
-<<<<<<< HEAD
-                       VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING""", s)
-=======
                        VALUES (%s,%s,%s,%s,%s,%s)
                        ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, governorate=EXCLUDED.governorate,
                            address=EXCLUDED.address, status=EXCLUDED.status, sort_order=EXCLUDED.sort_order""", s)
->>>>>>> bf63dca (Initial commit)
             for code, item, status, origin, dest, eta, history in PARCELS:
                 cur.execute(
                     """INSERT INTO parcels (barcode, item, status, origin, destination, estimated_delivery)
@@ -196,8 +186,6 @@ def main():
                     cur.execute(
                         """INSERT INTO parcel_history (barcode, position, step, event_time)
                            VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING""", (code, pos, step, t))
-<<<<<<< HEAD
-=======
             # (code, from station, to station, days since the order, travel days, fee, price, status)
             for code, src, dst, ago, days, fee, price, status in SAMPLE_ROUTES:
                 cur.execute(
@@ -206,7 +194,6 @@ def main():
                               eta_date=CURRENT_DATE - %s + 1 + %s, transit_days=%s, shipping_fee=%s, status=%s
                        WHERE barcode=%s""",
                     (src, dst, price, ago, ago, ago, days, days, fee, status, code))
->>>>>>> bf63dca (Initial commit)
         conn.commit()
     finally:
         conn.close()
