@@ -9,6 +9,10 @@ from werkzeug.security import check_password_hash
 from database import execute, fetch_all, fetch_one
 from utils import error, get_json_dict
 import recommender
+<<<<<<< HEAD
+=======
+import shipping
+>>>>>>> bf63dca (Initial commit)
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -496,6 +500,14 @@ def admin_order(order_id):
             if order_status not in {"Pending","Confirmed","Processing","Shipped","Delivered","Cancelled"}:
                 return error("Invalid order status.")
             execute("UPDATE orders SET order_status=%s WHERE id=%s", (order_status, order_id))
+<<<<<<< HEAD
+=======
+            # keep the customer's tracking page in step with the order
+            execute(
+                "UPDATE parcels SET status=%s WHERE order_id=%s",
+                (shipping.ORDER_TO_PARCEL_STATUS[order_status], order_id),
+            )
+>>>>>>> bf63dca (Initial commit)
         if payment_status:
             if payment_status not in {"Pending","Successful","Failed","Collected"}:
                 return error("Invalid payment status.")

@@ -15,6 +15,32 @@ STATIONS = [
     ("st-faiyum", "Faiyum City Center Partner Station", "Faiyum", "El Bosta Street, Near Faiyum Post Office", "Operational", 4),
     ("st-luxor", "Luxor Station Drop-Off", "Luxor", "Al Mahatta Street, Opposite Train Station", "Operational", 5),
     ("st-zagazig", "Zagazig University Hub", "Sharqia", "Al Galaa Street, Zagazig", "Operational", 6),
+<<<<<<< HEAD
+=======
+    # One station for every other governorate, so a parcel can start or end anywhere.
+    # Addresses are demo data: replace them with the real station addresses.
+    ("st-banha", "Banha Station", "Qalyubia", "Saad Zaghloul Street, Banha City Center", "Operational", 7),
+    ("st-portsaid", "Port Said Station", "Port Said", "El Gomhoria Street, Port Said City Center", "Operational", 8),
+    ("st-suez", "Suez Station", "Suez", "Port Tawfik Street, Suez City Center", "Operational", 9),
+    ("st-damietta", "Damietta Station", "Damietta", "El Galaa Street, Damietta City Center", "Operational", 10),
+    ("st-mansoura", "Mansoura Station", "Dakahlia", "El Gomhoria Street, Mansoura City Center", "Operational", 11),
+    ("st-tanta", "Tanta Station", "Gharbia", "El Bahr Street, Tanta City Center", "Operational", 12),
+    ("st-shebin", "Shebin El Kom Station", "Monufia", "Gamal Abdel Nasser Street, Shebin El Kom", "Operational", 13),
+    ("st-kafrelsheikh", "Kafr El Sheikh Station", "Kafr El Sheikh", "Port Said Street, Kafr El Sheikh City Center", "Operational", 14),
+    ("st-damanhur", "Damanhur Station", "Beheira", "El Gomhoria Street, Damanhur City Center", "Operational", 15),
+    ("st-ismailia", "Ismailia Station", "Ismailia", "El Thalatheeni Street, Ismailia City Center", "Operational", 16),
+    ("st-benisuef", "Beni Suef Station", "Beni Suef", "Sherif Street, Beni Suef City Center", "Operational", 17),
+    ("st-minya", "Minya Station", "Minya", "Corniche El Nile Street, Minya City Center", "Operational", 18),
+    ("st-assiut", "Assiut Station", "Assiut", "El Gomhoria Street, Assiut City Center", "Operational", 19),
+    ("st-sohag", "Sohag Station", "Sohag", "El Gomhoria Street, Sohag City Center", "Operational", 20),
+    ("st-qena", "Qena Station", "Qena", "El Gomhoria Street, Qena City Center", "Operational", 21),
+    ("st-aswan", "Aswan Station", "Aswan", "Corniche El Nile Street, Aswan City Center", "Operational", 22),
+    ("st-hurghada", "Hurghada Station", "Red Sea", "Sheraton Road, Hurghada", "Operational", 23),
+    ("st-kharga", "Kharga Station", "New Valley", "El Gomhoria Street, Kharga City Center", "Operational", 24),
+    ("st-marsamatruh", "Marsa Matrouh Station", "Matrouh", "Alexandria Street, Marsa Matrouh Center", "Operational", 25),
+    ("st-arish", "El Arish Station", "North Sinai", "Tahrir Street, El Arish City Center", "Operational", 26),
+    ("st-tor", "El Tor Station", "South Sinai", "Main Street, El Tor City Center", "Operational", 27),
+>>>>>>> bf63dca (Initial commit)
 ]
 
 PARCELS = [
@@ -37,6 +63,15 @@ PARCELS = [
     ]),
 ]
 
+<<<<<<< HEAD
+=======
+SAMPLE_ROUTES = [
+    ("SAHL-1001", "st-nasr", "st-smouha", 1, 2, 100, 22500, "In Transit"),
+    ("SAHL-1002", "st-smouha", "st-dokki", 3, 2, 100, 18000, "Ready for Pickup"),
+    ("SAHL-1003", "st-nasr", "st-dokki", 5, 1, 70, 32000, "Completed"),
+]
+
+>>>>>>> bf63dca (Initial commit)
 
 def main():
     schema = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sql", "schema.sql")
@@ -145,7 +180,13 @@ def main():
             for s in STATIONS:
                 cur.execute(
                     """INSERT INTO stations (id, name, governorate, address, status, sort_order)
+<<<<<<< HEAD
                        VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING""", s)
+=======
+                       VALUES (%s,%s,%s,%s,%s,%s)
+                       ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, governorate=EXCLUDED.governorate,
+                           address=EXCLUDED.address, status=EXCLUDED.status, sort_order=EXCLUDED.sort_order""", s)
+>>>>>>> bf63dca (Initial commit)
             for code, item, status, origin, dest, eta, history in PARCELS:
                 cur.execute(
                     """INSERT INTO parcels (barcode, item, status, origin, destination, estimated_delivery)
@@ -155,6 +196,17 @@ def main():
                     cur.execute(
                         """INSERT INTO parcel_history (barcode, position, step, event_time)
                            VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING""", (code, pos, step, t))
+<<<<<<< HEAD
+=======
+            # (code, from station, to station, days since the order, travel days, fee, price, status)
+            for code, src, dst, ago, days, fee, price, status in SAMPLE_ROUTES:
+                cur.execute(
+                    """UPDATE parcels SET origin_station_id=%s, destination_station_id=%s, price=%s,
+                              ordered_at=CURRENT_DATE - %s, dropoff_by=CURRENT_DATE - %s + 1,
+                              eta_date=CURRENT_DATE - %s + 1 + %s, transit_days=%s, shipping_fee=%s, status=%s
+                       WHERE barcode=%s""",
+                    (src, dst, price, ago, ago, ago, days, days, fee, status, code))
+>>>>>>> bf63dca (Initial commit)
         conn.commit()
     finally:
         conn.close()
