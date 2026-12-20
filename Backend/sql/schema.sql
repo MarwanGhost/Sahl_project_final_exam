@@ -216,3 +216,19 @@ CREATE TABLE IF NOT EXISTS favorites (
     PRIMARY KEY (visitor_id, listing_id)
 );
 CREATE INDEX IF NOT EXISTS idx_favorites_visitor ON favorites (visitor_id);
+<<<<<<< HEAD
+=======
+
+-- Delivery details of a parcel: which stations it moves between, when, how long, how much.
+-- All nullable, so older parcels keep working.
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL;
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS origin_station_id TEXT REFERENCES stations(id);
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS destination_station_id TEXT REFERENCES stations(id);
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS price DOUBLE PRECISION;
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS ordered_at DATE;
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS dropoff_by DATE;
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS eta_date DATE;
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS transit_days INTEGER;
+ALTER TABLE parcels ADD COLUMN IF NOT EXISTS shipping_fee DOUBLE PRECISION;
+CREATE INDEX IF NOT EXISTS idx_parcels_order ON parcels (order_id);
+>>>>>>> bf63dca (Initial commit)

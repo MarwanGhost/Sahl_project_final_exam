@@ -15,6 +15,35 @@ let selectedSubscriptionPlan = null;
 let subscriptionData = null;
 let subscriptionRenewing = false;
 
+<<<<<<< HEAD
+=======
+// All 27 governorates (English, Arabic). Cairo, Giza and Alexandria first, the rest A-Z.
+const GOVERNORATES = [
+    ['Cairo', 'القاهرة'], ['Giza', 'الجيزة'], ['Alexandria', 'الإسكندرية'],
+    ['Aswan', 'أسوان'], ['Assiut', 'أسيوط'], ['Beheira', 'البحيرة'], ['Beni Suef', 'بني سويف'],
+    ['Dakahlia', 'الدقهلية'], ['Damietta', 'دمياط'], ['Faiyum', 'الفيوم'], ['Gharbia', 'الغربية'],
+    ['Ismailia', 'الإسماعيلية'], ['Kafr El Sheikh', 'كفر الشيخ'], ['Luxor', 'الأقصر'],
+    ['Matrouh', 'مطروح'], ['Minya', 'المنيا'], ['Monufia', 'المنوفية'], ['New Valley', 'الوادي الجديد'],
+    ['North Sinai', 'شمال سيناء'], ['Port Said', 'بورسعيد'], ['Qalyubia', 'القليوبية'], ['Qena', 'قنا'],
+    ['Red Sea', 'البحر الأحمر'], ['Sharqia', 'الشرقية'], ['Sohag', 'سوهاج'], ['South Sinai', 'جنوب سيناء'],
+    ['Suez', 'السويس'],
+];
+const GOVERNORATE_NAMES = GOVERNORATES.map(g => g[0]);
+
+function populateGovernorateSelects() {
+    const fill = (id, withArabic, firstOption) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const options = GOVERNORATES.map(([en, ar]) => `<option value="${en}">${withArabic ? `${en} (${ar})` : en}</option>`);
+        el.innerHTML = (firstOption || '') + options.join('');
+    };
+    fill('f-gov', false, '<option value="All">All</option>');
+    fill('station-gov-filter', true, '<option value="All">All 27 Governorates</option>');
+    fill('auth-gov', false);
+    fill('post-gov', false);
+}
+
+>>>>>>> bf63dca (Initial commit)
 let listingsData = [];
 let stationsData = [];
 let favoriteIds = new Set();
@@ -61,14 +90,33 @@ function normalizeListing(l) {
 }
 
 function normalizeStation(s) {
+<<<<<<< HEAD
     return { ...s, gov: s.gov || s.governorate || '', hours: s.hours || 'See station', capacity: s.capacity || '—', phone: s.phone || '—' };
+=======
+    return { ...s, gov: s.gov || s.governorate || '' };
+>>>>>>> bf63dca (Initial commit)
 }
 
 function normalizeParcel(p) {
     if (!p) return null;
+<<<<<<< HEAD
     const steps = (p.history || []).map(h => ({ time: h.time, title: h.step, desc: `${p.origin} → ${p.destination}`, done: true }));
     steps.push({ time: p.estimatedDelivery ? `ETA ${p.estimatedDelivery}` : 'Pending', title: `Heading to ${p.destination}`, desc: p.status, done: false });
     return { item: p.item, price: p.price || 'Held in escrow', status: p.status, steps };
+=======
+    if (p.delivery) { // full details: route, dates and a dated timeline
+        return {
+            item: p.item,
+            price: p.price != null ? `${Number(p.price).toLocaleString()} EGP` : 'Held in escrow',
+            status: p.status,
+            delivery: p.delivery,
+            steps: (p.timeline || []).map(t => ({ time: t.date, title: t.title, desc: t.desc, state: t.state })),
+        };
+    }
+    const steps = (p.history || []).map(h => ({ time: h.time, title: h.step, desc: `${p.origin} → ${p.destination}`, state: 'done' }));
+    steps.push({ time: p.estimatedDelivery ? `ETA ${p.estimatedDelivery}` : 'Pending', title: `Heading to ${p.destination}`, desc: p.status, state: 'upcoming' });
+    return { item: p.item, price: p.price || 'Held in escrow', status: p.status, delivery: null, steps };
+>>>>>>> bf63dca (Initial commit)
 }
 
 // THEME (dark mode)
@@ -158,6 +206,10 @@ function clearAuthError() {
 
 // INITIALIZATION ON LOAD
 window.addEventListener('DOMContentLoaded', () => {
+<<<<<<< HEAD
+=======
+    populateGovernorateSelects();
+>>>>>>> bf63dca (Initial commit)
     restoreSession();
     updateThemeIcon();
     initSearchPanel();
@@ -266,6 +318,10 @@ function switchStationTab(tab) {
         trackSub.classList.remove('hidden');
         btnTrack.className = "px-4 py-2 rounded-lg bg-white text-sahl-700 shadow-sm transition-all";
         btnExp.className = "px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition-all";
+<<<<<<< HEAD
+=======
+        loadMyParcels();
+>>>>>>> bf63dca (Initial commit)
     }
 }
 
@@ -881,7 +937,11 @@ const QUICK_CATEGORIES = [
     'Vehicles & Automotive',
     'Books, Hobbies & Other',
 ];
+<<<<<<< HEAD
 const QUICK_GOVS = ['All', 'Cairo', 'Giza', 'Alexandria', 'Faiyum', 'Luxor', 'Sharqia', 'Dakahlia'];
+=======
+const QUICK_GOVS = ['All', ...GOVERNORATE_NAMES];
+>>>>>>> bf63dca (Initial commit)
 const QUICK_CONDITIONS = ['All', 'Like New', 'Good', 'Fair'];
 const QUICK_PRICES = [
     { label: 'Any price', min: '', max: '' },
@@ -1013,6 +1073,10 @@ function onIdentityChanged() {
     loadFavorites();
     renderRecommended();
     if (activeView === 'favorites') renderFavoritesPage();
+<<<<<<< HEAD
+=======
+    loadMyParcels();
+>>>>>>> bf63dca (Initial commit)
 }
 
 function trackView(id, type = 'view') {
@@ -1504,6 +1568,25 @@ function filterStationsByGov(gov) {
     renderStationsList(filtered);
 }
 
+<<<<<<< HEAD
+=======
+// Only show details a station really has (the API gives name, governorate, address and status).
+function stationDetailRows(st) {
+    const row = (icon, label, value, cls) => `
+                <div class="flex items-center justify-between">
+                    <span><i class="${icon} mr-1 text-slate-400"></i> ${label}:</span>
+                    <span class="${cls}">${esc(value)}</span>
+                </div>`;
+    const rows = [
+        st.hours && row('fa-regular fa-clock', 'Hours', st.hours, 'font-semibold text-slate-800'),
+        st.capacity && row('fa-solid fa-cubes', 'Locker Capacity', st.capacity, 'font-semibold text-sahl-700'),
+        st.phone && row('fa-solid fa-phone', 'Contact', st.phone, 'font-mono text-slate-700'),
+    ].filter(Boolean);
+    if (!rows.length) return '';
+    return `<div class="border-t border-slate-100 pt-3 space-y-1.5 text-[11px] text-slate-600">${rows.join('')}</div>`;
+}
+
+>>>>>>> bf63dca (Initial commit)
 function renderStationsList(list) {
     const grid = document.getElementById('stations-grid');
     const countLabel = document.getElementById('station-count');
@@ -1533,6 +1616,7 @@ function renderStationsList(list) {
 
             <p class="text-xs text-slate-500 leading-relaxed"><i class="fa-solid fa-map-pin text-sahl-600 mr-1"></i>${esc(st.address)}</p>
 
+<<<<<<< HEAD
             <div class="border-t border-slate-100 pt-3 space-y-1.5 text-[11px] text-slate-600">
                 <div class="flex items-center justify-between">
                     <span><i class="fa-regular fa-clock mr-1 text-slate-400"></i> Hours:</span>
@@ -1547,6 +1631,9 @@ function renderStationsList(list) {
                     <span class="font-mono text-slate-700">${esc(st.phone)}</span>
                 </div>
             </div>
+=======
+            ${stationDetailRows(st)}
+>>>>>>> bf63dca (Initial commit)
         </div>
     `).join('');
 }
@@ -1565,6 +1652,7 @@ async function performTrackingSearch() {
 
     let record = null;
     try {
+<<<<<<< HEAD
         const response = await fetch(`${API_BASE_URL}/track/${code}`);
         if (response.ok) {
             record = normalizeParcel((await response.json()).parcel);
@@ -1577,6 +1665,20 @@ async function performTrackingSearch() {
 
     if (!record) {
         showToast(`Tracking code "${code}" not found. Try SAHL-1001.`, 'error');
+=======
+        const response = await fetch(`${API_BASE_URL}/track/${encodeURIComponent(code)}`);
+        if (response.ok) {
+            record = normalizeParcel((await response.json()).parcel);
+        } else {
+            record = fallbackRecord(code);
+        }
+    } catch (e) {
+        record = fallbackRecord(code);
+    }
+
+    if (!record) {
+        showToast(`Tracking code "${code}" not found. Check the code and try again.`, 'error');
+>>>>>>> bf63dca (Initial commit)
         box.classList.add('hidden');
         return;
     }
@@ -1586,6 +1688,7 @@ async function performTrackingSearch() {
     document.getElementById('track-item-name').innerText = record.item;
     document.getElementById('track-price-disp').innerText = record.price;
     document.getElementById('track-status-pill').innerText = record.status;
+<<<<<<< HEAD
 
     const stepsContainer = document.getElementById('tracking-timeline-steps');
     stepsContainer.innerHTML = record.steps.map(step => `
@@ -1598,6 +1701,93 @@ async function performTrackingSearch() {
     `).join('');
 
     showToast(`Tracking loaded for parcel ${code}`, 'success');
+=======
+    document.getElementById('tracking-route').innerHTML = record.delivery ? deliverySummaryHtml(record.delivery) : '';
+
+    const stepsContainer = document.getElementById('tracking-timeline-steps');
+    if (record.status === 'Cancelled') {
+        stepsContainer.innerHTML = '<p class="dlv-note">This order was cancelled. Your payment is returned.</p>';
+        return;
+    }
+    stepsContainer.innerHTML = record.steps.map(step => {
+        const state = step.state || (step.done ? 'done' : 'upcoming');
+        const dot = state === 'done' ? 'bg-sahl-600 ring-4 ring-sahl-100'
+            : state === 'current' ? 'dlv-dot-now' : 'bg-slate-300';
+        return `
+        <div class="relative pl-2">
+            <div class="absolute -left-[31px] top-0 w-4 h-4 rounded-full ${dot} border-2 border-white"></div>
+            <span class="text-[10px] font-bold ${state === 'upcoming' ? 'text-slate-400' : 'text-sahl-700'} uppercase">${esc(step.time)}</span>
+            <h5 class="font-bold text-xs text-slate-800 mt-0.5">${esc(step.title)}${state === 'current' ? '<span class="dlv-now-badge">Now</span>' : ''}</h5>
+            <p class="text-[11px] text-slate-500 mt-0.5">${esc(step.desc)}</p>
+        </div>`;
+    }).join('');
+}
+
+// Offline demo data (old shape) so the page still works without the API.
+function fallbackRecord(code) {
+    const f = getFallbackTrackingData()[code];
+    if (!f) return null;
+    return { item: f.item, price: f.price || 'Held in escrow', status: f.status, delivery: null,
+        steps: (f.steps || []).map(st => ({ ...st, state: st.done ? 'done' : 'upcoming' })) };
+}
+
+// The signed-in buyer's own parcels, so they never have to remember a code.
+async function loadMyParcels() {
+    const row = document.getElementById('my-parcels-row');
+    const list = document.getElementById('my-parcels-list');
+    if (!row || !list) return;
+    if (!authToken) { row.classList.add('hidden'); return; }
+    try {
+        const response = await fetch(`${API_BASE_URL}/my-parcels`, { headers: authHeaders() });
+        if (!response.ok) throw new Error('not available');
+        const parcels = (await response.json()).parcels || [];
+        if (!parcels.length) { row.classList.add('hidden'); return; }
+        list.innerHTML = parcels.map(p => `
+            <button type="button" onclick="setTrackingSample('${esc(p.barcode)}')" class="dlv-chip">
+                <b>${esc(p.barcode)}</b> ${esc(p.item)}${p.eta_text ? ` – arrives ${esc(p.eta_text)}` : ''}
+            </button>`).join('');
+        row.classList.remove('hidden');
+    } catch (e) {
+        row.classList.add('hidden');
+    }
+}
+
+function showTrackingFor(code) {
+    navigateTo('stations');
+    switchStationTab('tracker');
+    setTrackingSample(code);
+}
+
+// ---- Delivery summary: used in the buy window and on the tracking page ----
+function dayWord(n) { return `${n} day${n === 1 ? '' : 's'}`; }
+
+function stopHtml(label, st) {
+    return `<div class="dlv-stop">
+        <p class="dlv-stop-label">${label}</p>
+        <p class="dlv-stop-name">${esc(st.name)}</p>
+        <p class="dlv-stop-gov">${esc(st.governorate)}</p>
+        <p class="dlv-stop-addr"><i class="fa-solid fa-map-pin"></i> ${esc(st.address)}</p>
+    </div>`;
+}
+
+function deliverySummaryHtml(d) {
+    const tile = (label, value, note) => `<div class="dlv-tile">
+        <p class="dlv-tile-label">${label}</p>
+        <p class="dlv-tile-value">${esc(value)}</p>
+        ${note ? `<p class="dlv-tile-note">${esc(note)}</p>` : ''}
+    </div>`;
+    return `
+        <div class="dlv-route">
+            ${stopHtml('Seller drops it here', d.from)}
+            <div class="dlv-arrow"><i class="fa-solid fa-arrow-right-long"></i></div>
+            ${stopHtml('You collect it here', d.to)}
+        </div>
+        <div class="dlv-tiles">
+            ${tile('Arrives by', d.eta_text)}
+            ${tile('Takes', dayWord(d.total_days), `1 day for the seller to drop it off, then ${dayWord(d.transit_days)} on the road`)}
+            ${tile('Delivery fee', `${Number(d.shipping_fee).toLocaleString()} EGP`)}
+        </div>`;
+>>>>>>> bf63dca (Initial commit)
 }
 
 // BUY & ESCROW MODAL LOGIC
@@ -1618,6 +1808,7 @@ function openBuyModal(itemId) {
     document.getElementById('buy-modal-seller').innerText = `Seller: ${item.seller} • Drop-off Station: ${esc(item.station)}`;
     document.getElementById('buy-modal-price').innerText = `${item.price.toLocaleString()} EGP`;
 
+<<<<<<< HEAD
     const escrowFee = Math.round(item.price * 0.03);
     const shipFee = 120;
     const total = item.price + shipFee + escrowFee;
@@ -1635,6 +1826,77 @@ function closeBuyModal() {
 async function confirmEscrowPurchase() {
     if (currentSelectedListingForBuy) trackView(currentSelectedListingForBuy.id, 'purchase');
     const station = document.getElementById('buy-modal-station-select')?.value;
+=======
+    fillPickupStations();
+    currentDelivery = null;
+    renderBuyTotals();
+    document.getElementById('buy-modal').classList.remove('hidden');
+    updateDeliveryPreview();
+}
+
+function closeBuyModal() {
+    deliveryRequestId++;  // ignore a route that is still loading
+    document.getElementById('buy-modal').classList.add('hidden');
+}
+
+let currentDelivery = null;   // route + fee + dates for the station chosen in the buy window
+let deliveryRequestId = 0;
+
+// Every Sahl station is a pickup choice. Start with one in the buyer's own governorate.
+function fillPickupStations() {
+    const select = document.getElementById('buy-modal-station-select');
+    if (!select) return;
+    select.innerHTML = stationsData
+        .map(st => `<option value="${esc(st.id || st.name)}">${esc(st.gov)} – ${esc(st.name)}</option>`)
+        .join('');
+    const home = currentUser?.governorate;
+    const preferred = stationsData.find(st => st.gov === home) || stationsData[0];
+    if (preferred) select.value = preferred.id || preferred.name;
+}
+
+function renderBuyTotals() {
+    const item = currentSelectedListingForBuy;
+    if (!item) return;
+    const escrowFee = Math.round(item.price * 0.03);
+    const shipFee = currentDelivery ? Number(currentDelivery.shipping_fee) : 0;
+    document.getElementById('buy-modal-shipfee').innerText = currentDelivery ? `${shipFee.toLocaleString()} EGP` : '—';
+    document.getElementById('buy-modal-escrowfee').innerText = `${escrowFee.toLocaleString()} EGP`;
+    document.getElementById('buy-modal-total').innerText = `${(item.price + shipFee + escrowFee).toLocaleString()} EGP`;
+}
+
+// Ask the server where this item will travel and show it before the buyer pays.
+async function updateDeliveryPreview() {
+    const box = document.getElementById('buy-modal-delivery');
+    const stationId = document.getElementById('buy-modal-station-select')?.value;
+    const item = currentSelectedListingForBuy;
+    if (!box || !item) return;
+    if (!stationId) { box.innerHTML = '<p class="dlv-note">Choose a pickup station to see the delivery details.</p>'; return; }
+    const requestId = ++deliveryRequestId;
+    currentDelivery = null;
+    renderBuyTotals();
+    box.innerHTML = '<p class="dlv-note">Working out the route…</p>';
+    try {
+        const response = await fetch(`${API_BASE_URL}/shipping/estimate?listing_id=${item.id}&station_id=${encodeURIComponent(stationId)}`);
+        const data = await response.json().catch(() => ({}));
+        if (requestId !== deliveryRequestId) return;
+        if (!response.ok) throw new Error(data.message || 'Could not work out the delivery.');
+        currentDelivery = data.delivery;
+        box.innerHTML = deliverySummaryHtml(data.delivery);
+    } catch (err) {
+        if (requestId !== deliveryRequestId) return;
+        box.innerHTML = `<p class="dlv-note">${esc(err.message || 'Could not work out the delivery. Try another station.')}</p>`;
+    }
+    renderBuyTotals();
+}
+
+async function confirmEscrowPurchase() {
+    const station = document.getElementById('buy-modal-station-select')?.value;
+    if (currentSelectedListingForBuy && !station) {  // nothing is bought yet: do not count it as a purchase
+        showToast('Choose where you want to collect the item.', 'error');
+        return;
+    }
+    if (currentSelectedListingForBuy) trackView(currentSelectedListingForBuy.id, 'purchase');
+>>>>>>> bf63dca (Initial commit)
     if (currentSelectedListingForBuy) {
         try {
             const response = await fetch(`${API_BASE_URL}/orders`, {
@@ -1650,7 +1912,12 @@ async function confirmEscrowPurchase() {
             if (!response.ok) throw new Error(data.message || 'Could not create order');
             closeBuyModal();
             recordRecommendationEvent(currentSelectedListingForBuy.id, activeListingId, 'purchase');
+<<<<<<< HEAD
             showToast(`Purchase request created! Order #${data.order.id} is pending.`, 'success');
+=======
+            showToast(`Order placed! Your tracking code is ${data.tracking_code}.`, 'success');
+            if (data.tracking_code) showTrackingFor(data.tracking_code);  // show the route straight away
+>>>>>>> bf63dca (Initial commit)
             return;
         } catch (err) {
             showToast(err.message || 'Could not create order.', 'error');
